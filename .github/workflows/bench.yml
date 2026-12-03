@@ -29,6 +29,10 @@ on:
           - "ollama,llamacpp"
           - "ollama"
           - "llamacpp"
+      llamacpp_args:
+        description: "Experiment only: extra llama-server arguments, e.g. --no-mmap (Ollama keeps its defaults)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -45,6 +49,7 @@ env:
   MODELS: ${{ inputs.models }}
   REPS: ${{ inputs.reps }}
   RUNTIMES: ${{ inputs.runtimes }}
+  LLAMACPP_ARGS: ${{ inputs.llamacpp_args }}
 
 jobs:
   bench:
@@ -80,6 +85,7 @@ jobs:
             echo "::error::reps must be 1-20"; exit 1
           fi
           [[ "$RUNTIMES" =~ ^[a-z,]+$ ]] || { echo "::error::runtimes: unexpected characters"; exit 1; }
+          [[ "$LLAMACPP_ARGS" =~ ^[a-z0-9\ =._-]*$ ]] || { echo "::error::llamacpp_args: unexpected characters"; exit 1; }
           echo "OUT_DIR=results/$LABEL/$(date -u +%Y%m%dT%H%M%SZ)" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@v7
@@ -200,7 +206,7 @@ jobs:
         run: |
           uv run --no-sync llmbench run \
             --select "$MODELS" --runtime "$RUNTIMES" --reps "$REPS" \
-            --label "$LABEL" --out "$OUT_DIR"
+            --label "$LABEL" --out "$OUT_DIR" --llamacpp-args="$LLAMACPP_ARGS"
 
       - name: Report (also after a failed or timed-out run)
         if: always() && hashFiles(format('{0}/run.json', env.OUT_DIR)) != ''

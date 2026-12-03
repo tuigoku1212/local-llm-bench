@@ -39,6 +39,8 @@ class BenchSettings:
     """``alternate`` flips the runtime order on every other model to spread drift evenly."""
     request_timeout_s: float = 900.0
     ready_timeout_s: float = 600.0
+    llamacpp_extra: tuple[str, ...] = ()
+    """Extra ``llama-server`` arguments, for one-off experiments (e.g. ``--no-mmap``)."""
 
     def validate(self) -> BenchSettings:
         problems = []
@@ -62,6 +64,8 @@ class BenchSettings:
             problems.append(f"order must be one of {ORDER_CHOICES}")
         if self.rss_interval_s <= 0:
             problems.append("rss_interval_s must be > 0")
+        if any(not isinstance(a, str) or not a for a in self.llamacpp_extra):
+            problems.append("llamacpp_extra must be non-empty strings")
         if problems:
             raise ValueError("; ".join(problems))
         return self

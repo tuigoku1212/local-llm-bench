@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import shlex
 import sys
 from pathlib import Path
 
@@ -154,6 +155,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="exact output directory (default: <out-root>/<label>/<UTC timestamp>)",
     )
+    p.add_argument(
+        "--llamacpp-args",
+        default="",
+        help="extra llama-server arguments for an experiment, as one string; "
+        'write it with "=", e.g. --llamacpp-args="--no-mmap"',
+    )
     p.add_argument("--no-report", action="store_true", help="skip report.md / chart")
 
     p = sub.add_parser("report", help="(re)build summary.csv, report.md and chart.png")
@@ -227,6 +234,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         batch=args.batch,
         flash_attn=args.flash_attn,
         order=args.order,
+        llamacpp_extra=tuple(shlex.split(args.llamacpp_args)),
     ).validate()
     label = args.label or default_label()
     out_dir = args.out or make_run_dir(args.out_root, label)

@@ -161,6 +161,7 @@ class LlamaCppRuntime(Runtime):
             "--parallel", str(settings.parallel),
             "--flash-attn", settings.flash_attn,
             "--no-webui",
+            *settings.llamacpp_extra,
         ]  # fmt: skip
 
     def make_server(

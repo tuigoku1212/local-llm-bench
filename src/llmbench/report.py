@@ -350,6 +350,13 @@ def render_report(run: Run, cells: list[Cell], chart_name: str | None = None) ->
         f"flash attention {st.get('flash_attn')}, {st.get('warmup')} warm-up request(s) then "
         f"{st.get('reps')} measured repetitions per prompt, runtime order {st.get('order')}."
     )
+    extra = st.get("llamacpp_extra") or []
+    if extra:
+        out.append("")
+        out.append(
+            f"**Experiment:** llama-server also ran with `{' '.join(extra)}`; "
+            "Ollama ran with its defaults."
+        )
     out.append("")
     out.append(
         "Each cell is **median [IQR]** over the measured repetitions. TTFT and end-to-end time "
