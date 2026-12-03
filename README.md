@@ -8,15 +8,64 @@ One fact changes the question. Ollama (v0.40.19, the version pinned here) runs l
 
 ## Results
 
-<!-- RESULTS:START. This section is filled from the `bench` workflow's artifacts. Do not type numbers here by hand. -->
+<!-- RESULTS:START. Every number below is copied from a report in results/; each paragraph links to its source. -->
 
-> **Not run yet.** This section is filled in from the `bench` workflow: one `report.md` per runner, merged by `llmbench compare`. Until a run has been published here, there are no numbers. Nothing in this README is an estimate of the results.
+*First run: 3 December 2026, [`results/2026-12-03-ci-runners/`](results/2026-12-03-ci-runners/) ·
+[workflow run](https://github.com/tuigoku1212/local-llm-bench/actions/runs/47097361529). Six models, Q4_K_M,
+5 measured repetitions per cell, 128 generated tokens, on two stock GitHub runners:
+`ubuntu-latest` (AMD EPYC 9V45, 2 cores / 4 threads, AVX-512) and `ubuntu-24.04-arm` (Neoverse-N2, 4 cores).*
 
-Each runner's report will hold:
+**Short answer: pick by features, not speed.** Same engine, same speed. Ollama used up to 1.5 GiB less memory,
+but that came from one load setting you can give `llama-server` yourself (point 3).
 
-- one table each for the ~50-token and the ~1,500-token prompt;
-- a median [IQR] chart of decode speed and time to first token;
-- a list of the checks that ran (output length, prompt-cache reuse, file digests, greedy-output agreement).
+| Model | Decode tok/s, x64 | Decode tok/s, arm64 | Time to first token, 1.5k-token prompt, x64 | … arm64 | Peak RSS (MiB), x64 |
+|:---|---:|---:|---:|---:|---:|
+| `qwen2.5-0.5b` | 70.1 / 71.7 | 68.3 / 64.9 | 4.2 s / 4.4 s | 16.0 s / 15.7 s | 665 / 655 |
+| `llama3.2-1b` | 41.8 / 41.0 | 38.8 / 37.0 | 5.7 s / 5.8 s | 18.5 s / 19.1 s | 1,330 / 1,728 |
+| `gemma3-1b` | 35.5 / 40.6 | 38.8 / 34.7 | 7.6 s / 7.7 s | 23.3 s / 23.7 s | 1,187 / 1,222 |
+| `qwen2.5-1.5b` | 37.1 / 36.3 | 32.0 / 29.1 | 7.6 s / 7.8 s | 26.8 s / 27.2 s | 1,442 / 1,998 |
+| `smollm2-1.7b` | 32.4 / 32.7 | 29.9 / 27.4 | 9.5 s / 9.6 s | 30.0 s / 31.1 s | 3,367 / 4,057 |
+| `llama3.2-3b` | 18.8 / 17.6 | 16.0 / 15.7 | 15.7 s / 16.2 s | 53.6 s / 55.3 s | 3,396 / 4,652 |
+
+*Each cell is **Ollama / llama.cpp**, median of 5. Decode speed is for the ~50-token prompt. Full tables with IQRs,
+prompt throughput and end-to-end times: [x64 report](results/2026-12-03-ci-runners/ubuntu-latest-x64/report.md) ·
+[arm64 report](results/2026-12-03-ci-runners/ubuntu-24.04-arm64/report.md) ·
+[side by side](results/2026-12-03-ci-runners/comparison.md).*
+
+![Decode speed and long-prompt TTFT on the arm64 runner](results/2026-12-03-ci-runners/ubuntu-24.04-arm64/chart.png)
+
+What the numbers say:
+
+1. **Speed is a wash on x64.** With the 1.5k-token prompt, prompt throughput and time to first token are within
+   4% for every model. Decode speed is within 7% for five of six. The exception is `gemma3-1b`: the
+   standalone server decoded 14% faster here, but 8% slower in the follow-up run (different load mode,
+   2 repetitions), so I count it as unresolved.
+2. **On arm64 Ollama is slightly ahead,** by 2–12% in decode speed for all six models, although it bundles the
+   *older* llama.cpp build. Both load the same CPU backend (`libggml-cpu-armv8.6_2.so`, with int8 matrix
+   multiply and SVE). The one build difference the logs show is threading: the standalone release is built
+   with OpenMP, Ollama's engine is not. That is a lead, not a proven cause.
+3. **The memory gap comes from one default, not from the Ollama layer.** Ollama's process tree peaked 17–31%
+   lower than the standalone server for four of six models (−1,256 MiB for `llama3.2-3b` on x64). Both
+   runtimes repack the weights into a CPU-friendly layout when they load a model. Ollama starts its
+   `llama-server` with `--load-mode none`, so only the repacked copy is resident. A plain `llama-server` maps
+   the file by default, and the mapped pages stay resident next to the repacked copy: on x64 the gap was close
+   to the size of the `CPU_REPACK` buffer in the log (1,299 MiB for `llama3.2-3b`). A
+   [follow-up run](results/2026-12-03-load-mode-none/) with `--llamacpp-args="--load-mode none -lv 4"` (the
+   second flag only adds log detail) closed the gap on both runners. The standalone server then used 34–40 MiB
+   *less* than Ollama in all six cells, a constant offset that is probably Ollama's own Go process. The mapped pages are clean page cache that the kernel can drop under memory pressure, so on
+   a busy machine the default costs less than RSS suggests; `top` will still show it.
+4. **The same "Q4_K_M" is not the same model.** With greedy decoding and identical input, the two runtimes
+   produced different text for five of six models on x64, two of them from the very first token. The one that
+   matched, `smollm2-1.7b`, is the only model whose GGUF file is byte-identical on both sides. On arm64 even
+   SmolLM2 drifted apart after 66 characters, so the build matters too. If you compare output quality across
+   runtimes, compare the files first.
+5. **The 2-core x64 runner beats the 4-core arm64 runner,** by 1.3–2.1× in prompt throughput on the short
+   prompt and 3.1–3.8× on the long one, but by at most 25% in decode speed. The likely reason: decode is mostly
+   limited by memory bandwidth, while prompt processing is compute-bound, and the x64 CPU has AVX-512 with VNNI
+   (its flags are in `run.json`).
+
+**Not measured yet:** Apple Silicon (Metal and MLX-LM), the `extended` set (3–4B models), GPU, and more than one
+request at a time. To fill the first gap, run `make bench-mac` on a Mac.
 
 <!-- RESULTS:END -->
 
@@ -110,7 +159,7 @@ Home-directory paths are written as `~`, and no hostname is stored.
 - **Shared CI hardware is noisy.** The runners are VMs on shared hosts. The tables report median [IQR] for that reason. A wide IQR means "don't read much into this cell". Compare runtimes within one run, not across runs.
 - **Two different llama.cpp builds.** Ollama v0.40.19 bundles llama.cpp **b12734**, while the standalone server is **b12948**. Part of any gap may come from the 200-odd upstream commits between them rather than from Ollama itself. Both versions are printed at the top of every report.
 - **Threads = vCPUs.** On the x64 runner, 4 vCPUs are 2 cores with SMT. The benchmark uses all 4 threads because that is what a user would set, even where fewer threads might run faster.
-- **RSS is the process-tree sum.** Pages shared between Ollama's parent and child are counted twice. The weights are memory-mapped, so they count once touched. Gemma 3 4B on Ollama also loads an 851 MB vision projector the text prompts never use. On macOS, Metal allocations may not fully show up in RSS, so treat Mac memory figures as indicative only.
+- **RSS is the process-tree sum.** Pages shared between Ollama's parent and child are counted twice. Ollama loads the weights without mmap; a plain `llama-server` maps them by default, so its mapped file pages count too (Results, point 3). Gemma 3 4B on Ollama also loads an 851 MB vision projector the text prompts never use. On macOS, Metal allocations may not fully show up in RSS, so treat Mac memory figures as indicative only.
 - **Greedy outputs are compared, not required to match.** The report shows whether Ollama and llama.cpp produced the same text for the same input. Different builds and kernels can legitimately diverge after a few tokens.
 - **MLX-LM rows are not like-for-like.** MLX-LM serves 4-bit affine quantisations, not Q4_K_M. Its server reports no timings, so its rows use client timestamps and are marked †.
 
@@ -137,7 +186,7 @@ The workflow does the following:
   - each runner uploads `results-<runner>` and writes its report to the job summary;
   - a final job merges the runners with `llmbench compare`.
 
-**Run time.** A runner should take roughly 35–55 minutes for the `ci` set at 5 reps, with setup and downloads under 10 of those. This is an estimate, not yet measured, and arm64 is expected to be faster. The `extended` set about doubles the benchmark time, so run it with `reps=3` or on its own. The job stops itself at 110 minutes and still uploads whatever it measured.
+**Run time.** Measured on the first run (`ci` set, 5 reps): 22 minutes for the whole x64 job and 42 for arm64, whose slower prompt processing dominates. The benchmark step itself took 19 and 40 minutes. The `extended` set has larger models, so run it with `reps=3` or on its own. The job stops itself at 110 minutes and still uploads whatever it measured.
 
 ## Run it on your Mac
 

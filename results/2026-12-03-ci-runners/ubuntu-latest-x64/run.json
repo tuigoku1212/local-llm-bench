@@ -1,0 +1,1334 @@
+{
+  "schema": 1,
+  "tool": "local-llm-bench",
+  "tool_version": "0.1.0",
+  "label": "ubuntu-latest-x64",
+  "status": "complete",
+  "started_at": "2026-12-03T11:38:35Z",
+  "finished_at": "2026-12-03T11:57:25Z",
+  "argv": [
+    "llmbench",
+    "run",
+    "--select",
+    "ci",
+    "--runtime",
+    "ollama,llamacpp",
+    "--reps",
+    "5",
+    "--label",
+    "ubuntu-latest-x64",
+    "--out",
+    "results/ubuntu-latest-x64/20261203T113521Z"
+  ],
+  "settings": {
+    "reps": 5,
+    "warmup": 1,
+    "n_predict": 128,
+    "temperature": 0.0,
+    "seed": 42,
+    "threads": 4,
+    "ctx": 4096,
+    "batch": 512,
+    "flash_attn": "on",
+    "parallel": 1,
+    "rss_interval_s": 0.05,
+    "order": "alternate",
+    "request_timeout_s": 900.0,
+    "ready_timeout_s": 600.0
+  },
+  "system": {
+    "os": "Linux",
+    "os_release": "7.0.0-1020-azure",
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+    "machine": "x86_64",
+    "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+    "cpu_flags": [
+      "avx",
+      "avx2",
+      "fma",
+      "f16c",
+      "avx512f",
+      "avx512bw",
+      "avx512vl",
+      "avx512_vnni",
+      "avx512_bf16",
+      "avx_vnni"
+    ],
+    "cpu_logical": 4,
+    "cpu_physical": 2,
+    "cpu_affinity": 4,
+    "mem_total_bytes": 16759431168,
+    "python": "3.12.16",
+    "load_avg_at_start": [
+      1.9580078125,
+      0.95751953125,
+      0.37890625
+    ],
+    "ci": {
+      "GITHUB_ACTIONS": "true",
+      "RUNNER_OS": "Linux",
+      "RUNNER_ARCH": "X64",
+      "ImageOS": "ubuntu26",
+      "ImageVersion": "20261122.9.1",
+      "GITHUB_REPOSITORY": "tuigoku1212/local-llm-bench",
+      "GITHUB_WORKFLOW": "bench",
+      "GITHUB_RUN_ID": "47097361529",
+      "GITHUB_RUN_ATTEMPT": "1",
+      "GITHUB_SHA": "39d7a0e550833f2f0c85ea9cabf34e468f0d6ded"
+    }
+  },
+  "prompts": {
+    "short": {
+      "sha256": "c9aff816c08e2ac0470bc4fa3c587b4c55ba2eca7b3f9e5a287b3bb5e52e1b11",
+      "words": 41
+    },
+    "long": {
+      "sha256": "bad77484bf6ad4b25d351d1a198768bae1b1019ff74be33925b3d09e38d06e9b",
+      "words": 1282
+    }
+  },
+  "models_file": {
+    "path": "models.toml",
+    "sha256": "5ea96ca2c2fc2a61418b00ccceaabacedb9be07df34a546b0e97b9ee8b74e080"
+  },
+  "models": [
+    {
+      "id": "qwen2.5-0.5b",
+      "name": "Qwen2.5 0.5B Instruct",
+      "params_b": 0.49,
+      "quant": "Q4_K_M",
+      "license": "apache-2.0",
+      "sets": [
+        "ci",
+        "extended"
+      ],
+      "ollama": {
+        "tag": "qwen2.5:0.5b-instruct-q4_K_M",
+        "model_digest": "sha256:c5396e06af294bd101b30dce59131a76d2b773e76950acc870eda801d3ab0515",
+        "size": 397807936
+      },
+      "gguf": {
+        "repo": "bartowski/Qwen2.5-0.5B-Instruct-GGUF",
+        "revision": "41ba88dbac95fed2528c92514c131d73eb5a174b",
+        "file": "Qwen2.5-0.5B-Instruct-Q4_K_M.gguf",
+        "sha256": "6eb923e7d26e9cea28811e1a8e852009b21242fb157b26149d3b188f3a8c8653",
+        "size": 397808192,
+        "url": "https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/41ba88dbac95fed2528c92514c131d73eb5a174b/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf"
+      },
+      "mlx": {
+        "repo": "mlx-community/Qwen2.5-0.5B-Instruct-4bit",
+        "revision": "a5339a4131f135d0fdc6a5c8b5bbed2753bbe0f3"
+      },
+      "notes": ""
+    },
+    {
+      "id": "llama3.2-1b",
+      "name": "Llama 3.2 1B Instruct",
+      "params_b": 1.2,
+      "quant": "Q4_K_M",
+      "license": "llama3.2",
+      "sets": [
+        "ci",
+        "extended"
+      ],
+      "ollama": {
+        "tag": "llama3.2:1b-instruct-q4_K_M",
+        "model_digest": "sha256:84fffd9ce0ecc7e0a36ec7a3c3aa21bb888213f8bf3db9408d5520a26412f06e",
+        "size": 807694144
+      },
+      "gguf": {
+        "repo": "bartowski/Llama-3.2-1B-Instruct-GGUF",
+        "revision": "067b946cf014b7c697f3654f621d577a3e3afd1c",
+        "file": "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+        "sha256": "6f85a640a97cf2bf5b8e764087b1e83da0fdb51d7c9fab7d0fece9385611df83",
+        "size": 807694464,
+        "url": "https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/067b946cf014b7c697f3654f621d577a3e3afd1c/Llama-3.2-1B-Instruct-Q4_K_M.gguf"
+      },
+      "mlx": {
+        "repo": "mlx-community/Llama-3.2-1B-Instruct-4bit",
+        "revision": "08231374eeacb049a0eade7922910865b8fce912"
+      },
+      "notes": ""
+    },
+    {
+      "id": "gemma3-1b",
+      "name": "Gemma 3 1B IT",
+      "params_b": 1.0,
+      "quant": "Q4_K_M",
+      "license": "gemma",
+      "sets": [
+        "ci",
+        "extended"
+      ],
+      "ollama": {
+        "tag": "gemma3:1b-it-q4_K_M",
+        "model_digest": "sha256:2f8c3d137f2496dcb4019e17a50f2974b89c1be1a742db3c80cc86f91cafeeef",
+        "size": 806058400
+      },
+      "gguf": {
+        "repo": "ggml-org/gemma-3-1b-it-GGUF",
+        "revision": "f9c28bcd85737ffc5aef028638d3341d49869c27",
+        "file": "gemma-3-1b-it-Q4_K_M.gguf",
+        "sha256": "8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135",
+        "size": 806058240,
+        "url": "https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF/resolve/f9c28bcd85737ffc5aef028638d3341d49869c27/gemma-3-1b-it-Q4_K_M.gguf"
+      },
+      "mlx": {
+        "repo": "mlx-community/gemma-3-1b-it-4bit",
+        "revision": "2d44e83dc9e80843d22fb941d3d699a0b1351aa6"
+      },
+      "notes": ""
+    },
+    {
+      "id": "qwen2.5-1.5b",
+      "name": "Qwen2.5 1.5B Instruct",
+      "params_b": 1.5,
+      "quant": "Q4_K_M",
+      "license": "apache-2.0",
+      "sets": [
+        "ci",
+        "extended"
+      ],
+      "ollama": {
+        "tag": "qwen2.5:1.5b-instruct-q4_K_M",
+        "model_digest": "sha256:183715c435899236895da3869489cc30ac241476b4971a20285b1a462818a5b4",
+        "size": 986048512
+      },
+      "gguf": {
+        "repo": "bartowski/Qwen2.5-1.5B-Instruct-GGUF",
+        "revision": "9eadc66189c7641e1ddd226b8267a9119b2ce2d4",
+        "file": "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf",
+        "sha256": "1adf0b11065d8ad2e8123ea110d1ec956dab4ab038eab665614adba04b6c3370",
+        "size": 986048768,
+        "url": "https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/9eadc66189c7641e1ddd226b8267a9119b2ce2d4/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf"
+      },
+      "mlx": {
+        "repo": "mlx-community/Qwen2.5-1.5B-Instruct-4bit",
+        "revision": "8b403126fc14f14cfc99bb4cfa72ecbc129ea677"
+      },
+      "notes": ""
+    },
+    {
+      "id": "smollm2-1.7b",
+      "name": "SmolLM2 1.7B Instruct",
+      "params_b": 1.7,
+      "quant": "Q4_K_M",
+      "license": "apache-2.0",
+      "sets": [
+        "ci",
+        "extended"
+      ],
+      "ollama": {
+        "tag": "smollm2:1.7b-instruct-q4_K_M",
+        "model_digest": "sha256:decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33",
+        "size": 1055609536
+      },
+      "gguf": {
+        "repo": "HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF",
+        "revision": "2d4a76a30b4af41ecd395c35725ac11688d4cfe4",
+        "file": "smollm2-1.7b-instruct-q4_k_m.gguf",
+        "sha256": "decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33",
+        "size": 1055609536,
+        "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF/resolve/2d4a76a30b4af41ecd395c35725ac11688d4cfe4/smollm2-1.7b-instruct-q4_k_m.gguf"
+      },
+      "mlx": null,
+      "notes": "Control: the Hugging Face file and the Ollama blob are byte-identical. No 4-bit MLX build was found under mlx-community, so MLX skips it."
+    },
+    {
+      "id": "llama3.2-3b",
+      "name": "Llama 3.2 3B Instruct",
+      "params_b": 3.2,
+      "quant": "Q4_K_M",
+      "license": "llama3.2",
+      "sets": [
+        "ci",
+        "extended"
+      ],
+      "ollama": {
+        "tag": "llama3.2:3b-instruct-q4_K_M",
+        "model_digest": "sha256:dde5aa3fc5ffc17176b5e8bdc82f587b24b2678c6c66101bf7da77af9f7ccdff",
+        "size": 2019377376
+      },
+      "gguf": {
+        "repo": "bartowski/Llama-3.2-3B-Instruct-GGUF",
+        "revision": "5ab33fa94d1d04e903623ae72c95d1696f09f9e8",
+        "file": "Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+        "sha256": "6c1a2b41161032677be168d354123594c0e6e67d2b9227c84f296ad037c728ff",
+        "size": 2019377696,
+        "url": "https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/5ab33fa94d1d04e903623ae72c95d1696f09f9e8/Llama-3.2-3B-Instruct-Q4_K_M.gguf"
+      },
+      "mlx": {
+        "repo": "mlx-community/Llama-3.2-3B-Instruct-4bit",
+        "revision": "7f0dc925e0d0afb0322d96f9255cfddf2ba5636e"
+      },
+      "notes": ""
+    }
+  ],
+  "runtimes": {
+    "ollama": {
+      "available": true,
+      "binary": "~/work/_temp/ollama/bin/ollama",
+      "version_text": "Warning: could not connect to a running Ollama instance\nWarning: client version is 0.40.19",
+      "client_version": "0.40.19"
+    },
+    "llamacpp": {
+      "available": true,
+      "binary": "~/work/_temp/llama-b12948/llama-server",
+      "version_text": "version: 1.1.0-dev (build 12948, commit 18264f8ee)\nbuilt with GNU 11.4.0 for Linux x86_64",
+      "build": 12948
+    }
+  },
+  "pairs": [
+    {
+      "runtime": "ollama",
+      "model": "qwen2.5-0.5b",
+      "status": "ok",
+      "started_at": "2026-12-03T11:38:35Z",
+      "ready_s": 0.25411144999998214,
+      "describe": {
+        "version": "0.40.19",
+        "model": {
+          "tag": "qwen2.5:0.5b-instruct-q4_K_M",
+          "details": {
+            "parent_model": "",
+            "format": "gguf",
+            "family": "qwen2",
+            "families": [
+              "qwen2"
+            ],
+            "parameter_size": "494.03M",
+            "quantization_level": "Q4_K_M"
+          },
+          "model_digest": "sha256:c5396e06af294bd101b30dce59131a76d2b773e76950acc870eda801d3ab0515",
+          "model_digest_expected": "sha256:c5396e06af294bd101b30dce59131a76d2b773e76950acc870eda801d3ab0515",
+          "model_digest_match": true,
+          "manifest_digest": "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67",
+          "size": 397821319
+        },
+        "loaded": [
+          {
+            "name": "qwen2.5:0.5b-instruct-q4_K_M",
+            "size": 486067403,
+            "size_vram": 0,
+            "context_length": 4096
+          }
+        ],
+        "engine": [
+          {
+            "name": "llama-server",
+            "cmdline": [
+              "~/work/_temp/ollama/lib/ollama/llama-server",
+              "--model",
+              "~/.ollama/models/blobs/sha256-c5396e06af294bd101b30dce59131a76d2b773e76950acc870eda801d3ab0515",
+              "--port",
+              "43187",
+              "--host",
+              "127.0.0.1",
+              "--no-webui",
+              "--offline",
+              "-c",
+              "4096",
+              "-np",
+              "1",
+              "--log-verbosity",
+              "4",
+              "--no-log-prefix",
+              "--no-log-timestamps",
+              "--no-jinja",
+              "--chat-template",
+              "chatml",
+              "--load-mode",
+              "none",
+              "--flash-attn",
+              "on",
+              "-b",
+              "512",
+              "-ub",
+              "512",
+              "-t",
+              "4",
+              "--context-shift",
+              "--keep",
+              "4"
+            ],
+            "version_text": "version: 1.0.0-dev (build 1, commit 52f6e0247)\nbuilt with GNU 13.3.1 for Linux x86_64"
+          }
+        ],
+        "env": {
+          "OLLAMA_VERSION": "v0.40.19",
+          "OLLAMA_HOST": "127.0.0.1:38341",
+          "OLLAMA_NUM_PARALLEL": "1",
+          "OLLAMA_MAX_LOADED_MODELS": "1",
+          "OLLAMA_KEEP_ALIVE": "30m",
+          "OLLAMA_CONTEXT_LENGTH": "4096",
+          "OLLAMA_FLASH_ATTENTION": "1",
+          "OLLAMA_NOPRUNE": "1"
+        }
+      },
+      "idle_rss_bytes": 568684544,
+      "idle_rss_breakdown": [
+        {
+          "name": "ollama",
+          "rss_bytes": 40648704
+        },
+        {
+          "name": "llama-server",
+          "rss_bytes": 528035840
+        }
+      ],
+      "overall_peak_rss_bytes": 697094144,
+      "argv": [
+        "ollama",
+        "serve"
+      ],
+      "finished_at": "2026-12-03T11:39:21Z"
+    },
+    {
+      "runtime": "llamacpp",
+      "model": "qwen2.5-0.5b",
+      "status": "ok",
+      "started_at": "2026-12-03T11:39:21Z",
+      "ready_s": 0.5040847880000001,
+      "describe": {
+        "argv": [
+          "llama-server",
+          "--model",
+          "models/gguf/qwen2.5-0.5b/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf",
+          "--host",
+          "127.0.0.1",
+          "--port",
+          "51319",
+          "--threads",
+          "4",
+          "--ctx-size",
+          "4096",
+          "--batch-size",
+          "512",
+          "--ubatch-size",
+          "512",
+          "--parallel",
+          "1",
+          "--flash-attn",
+          "on",
+          "--no-webui"
+        ],
+        "build_info": "b12948-18264f8ee",
+        "n_ctx": 4096,
+        "total_slots": 1,
+        "model_path": "models/gguf/qwen2.5-0.5b/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf",
+        "model_ftype": "Q4_K - Medium",
+        "gguf_file": "models/gguf/qwen2.5-0.5b/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf",
+        "gguf_size": 397808192,
+        "gguf_sha256": "6eb923e7d26e9cea28811e1a8e852009b21242fb157b26149d3b188f3a8c8653",
+        "gguf_sha256_match": true
+      },
+      "idle_rss_bytes": 559894528,
+      "idle_rss_breakdown": [
+        {
+          "name": "llama-server",
+          "rss_bytes": 559894528
+        }
+      ],
+      "overall_peak_rss_bytes": 687034368,
+      "argv": [
+        "llama-server",
+        "--model",
+        "models/gguf/qwen2.5-0.5b/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "51319",
+        "--threads",
+        "4",
+        "--ctx-size",
+        "4096",
+        "--batch-size",
+        "512",
+        "--ubatch-size",
+        "512",
+        "--parallel",
+        "1",
+        "--flash-attn",
+        "on",
+        "--no-webui"
+      ],
+      "finished_at": "2026-12-03T11:40:07Z"
+    },
+    {
+      "runtime": "llamacpp",
+      "model": "llama3.2-1b",
+      "status": "ok",
+      "started_at": "2026-12-03T11:40:07Z",
+      "ready_s": 1.0052328809999835,
+      "describe": {
+        "argv": [
+          "llama-server",
+          "--model",
+          "models/gguf/llama3.2-1b/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+          "--host",
+          "127.0.0.1",
+          "--port",
+          "46537",
+          "--threads",
+          "4",
+          "--ctx-size",
+          "4096",
+          "--batch-size",
+          "512",
+          "--ubatch-size",
+          "512",
+          "--parallel",
+          "1",
+          "--flash-attn",
+          "on",
+          "--no-webui"
+        ],
+        "build_info": "b12948-18264f8ee",
+        "n_ctx": 4096,
+        "total_slots": 1,
+        "model_path": "models/gguf/llama3.2-1b/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+        "model_ftype": "Q4_K - Medium",
+        "gguf_file": "models/gguf/llama3.2-1b/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+        "gguf_size": 807694464,
+        "gguf_sha256": "6f85a640a97cf2bf5b8e764087b1e83da0fdb51d7c9fab7d0fece9385611df83",
+        "gguf_sha256_match": true
+      },
+      "idle_rss_bytes": 1509535744,
+      "idle_rss_breakdown": [
+        {
+          "name": "llama-server",
+          "rss_bytes": 1509535744
+        }
+      ],
+      "overall_peak_rss_bytes": 1811759104,
+      "argv": [
+        "llama-server",
+        "--model",
+        "models/gguf/llama3.2-1b/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "46537",
+        "--threads",
+        "4",
+        "--ctx-size",
+        "4096",
+        "--batch-size",
+        "512",
+        "--ubatch-size",
+        "512",
+        "--parallel",
+        "1",
+        "--flash-attn",
+        "on",
+        "--no-webui"
+      ],
+      "finished_at": "2026-12-03T11:41:19Z"
+    },
+    {
+      "runtime": "ollama",
+      "model": "llama3.2-1b",
+      "status": "ok",
+      "started_at": "2026-12-03T11:41:19Z",
+      "ready_s": 0.2515474179999728,
+      "describe": {
+        "version": "0.40.19",
+        "model": {
+          "tag": "llama3.2:1b-instruct-q4_K_M",
+          "details": {
+            "parent_model": "",
+            "format": "gguf",
+            "family": "llama",
+            "families": [
+              "llama"
+            ],
+            "parameter_size": "1.2B",
+            "quantization_level": "Q4_K_M"
+          },
+          "model_digest": "sha256:84fffd9ce0ecc7e0a36ec7a3c3aa21bb888213f8bf3db9408d5520a26412f06e",
+          "model_digest_expected": "sha256:84fffd9ce0ecc7e0a36ec7a3c3aa21bb888213f8bf3db9408d5520a26412f06e",
+          "model_digest_match": true,
+          "manifest_digest": "22bc6b92eb0160c4629782fca05a9032c59d306ab2058b7dacc8a4644fbafa02",
+          "size": 807709787
+        },
+        "loaded": [
+          {
+            "name": "llama3.2:1b-instruct-q4_K_M",
+            "size": 1010114231,
+            "size_vram": 0,
+            "context_length": 4096
+          }
+        ],
+        "engine": [
+          {
+            "name": "llama-server",
+            "cmdline": [
+              "~/work/_temp/ollama/lib/ollama/llama-server",
+              "--model",
+              "~/.ollama/models/blobs/sha256-84fffd9ce0ecc7e0a36ec7a3c3aa21bb888213f8bf3db9408d5520a26412f06e",
+              "--port",
+              "36817",
+              "--host",
+              "127.0.0.1",
+              "--no-webui",
+              "--offline",
+              "-c",
+              "4096",
+              "-np",
+              "1",
+              "--log-verbosity",
+              "4",
+              "--no-log-prefix",
+              "--no-log-timestamps",
+              "--no-jinja",
+              "--chat-template",
+              "chatml",
+              "--load-mode",
+              "none",
+              "--flash-attn",
+              "on",
+              "-b",
+              "512",
+              "-ub",
+              "512",
+              "-t",
+              "4",
+              "--context-shift",
+              "--keep",
+              "4"
+            ],
+            "version_text": "version: 1.0.0-dev (build 1, commit 52f6e0247)\nbuilt with GNU 13.3.1 for Linux x86_64"
+          }
+        ],
+        "env": {
+          "OLLAMA_VERSION": "v0.40.19",
+          "OLLAMA_HOST": "127.0.0.1:40797",
+          "OLLAMA_NUM_PARALLEL": "1",
+          "OLLAMA_MAX_LOADED_MODELS": "1",
+          "OLLAMA_KEEP_ALIVE": "30m",
+          "OLLAMA_CONTEXT_LENGTH": "4096",
+          "OLLAMA_FLASH_ATTENTION": "1",
+          "OLLAMA_NOPRUNE": "1"
+        }
+      },
+      "idle_rss_bytes": 1090351104,
+      "idle_rss_breakdown": [
+        {
+          "name": "ollama",
+          "rss_bytes": 42205184
+        },
+        {
+          "name": "llama-server",
+          "rss_bytes": 1048145920
+        }
+      ],
+      "overall_peak_rss_bytes": 1394651136,
+      "argv": [
+        "ollama",
+        "serve"
+      ],
+      "finished_at": "2026-12-03T11:42:30Z"
+    },
+    {
+      "runtime": "ollama",
+      "model": "gemma3-1b",
+      "status": "ok",
+      "started_at": "2026-12-03T11:42:30Z",
+      "ready_s": 0.2517678399999568,
+      "describe": {
+        "version": "0.40.19",
+        "model": {
+          "tag": "gemma3:1b-it-q4_K_M",
+          "details": {
+            "parent_model": "dhiltgen/gemma3:1b-it-q4_K_M-llamacpp",
+            "format": "gguf",
+            "family": "gemma3",
+            "families": [
+              "gemma3"
+            ],
+            "parameter_size": "999.89M",
+            "quantization_level": "Q4_K_M",
+            "runner": "llamacpp"
+          },
+          "model_digest": "sha256:2f8c3d137f2496dcb4019e17a50f2974b89c1be1a742db3c80cc86f91cafeeef",
+          "model_digest_expected": "sha256:2f8c3d137f2496dcb4019e17a50f2974b89c1be1a742db3c80cc86f91cafeeef",
+          "model_digest_match": true,
+          "manifest_digest": "97558784bdc9175075a72655bf360b15da17df6b3b9e5182af9f8c0c8e58ba7c",
+          "size": 806067407
+        },
+        "loaded": [
+          {
+            "name": "gemma3:1b-it-q4_K_M",
+            "size": 883173621,
+            "size_vram": 0,
+            "context_length": 4096
+          }
+        ],
+        "engine": [
+          {
+            "name": "llama-server",
+            "cmdline": [
+              "~/work/_temp/ollama/lib/ollama/llama-server",
+              "--model",
+              "~/.ollama/models/blobs/sha256-2f8c3d137f2496dcb4019e17a50f2974b89c1be1a742db3c80cc86f91cafeeef",
+              "--port",
+              "44151",
+              "--host",
+              "127.0.0.1",
+              "--no-webui",
+              "--offline",
+              "-c",
+              "4096",
+              "-np",
+              "1",
+              "--log-verbosity",
+              "4",
+              "--no-log-prefix",
+              "--no-log-timestamps",
+              "--no-jinja",
+              "--chat-template",
+              "chatml",
+              "--load-mode",
+              "none",
+              "--flash-attn",
+              "on",
+              "-b",
+              "512",
+              "-ub",
+              "512",
+              "-t",
+              "4",
+              "--context-shift",
+              "--keep",
+              "4"
+            ],
+            "version_text": "version: 1.0.0-dev (build 1, commit 52f6e0247)\nbuilt with GNU 13.3.1 for Linux x86_64"
+          }
+        ],
+        "env": {
+          "OLLAMA_VERSION": "v0.40.19",
+          "OLLAMA_HOST": "127.0.0.1:44191",
+          "OLLAMA_NUM_PARALLEL": "1",
+          "OLLAMA_MAX_LOADED_MODELS": "1",
+          "OLLAMA_KEEP_ALIVE": "30m",
+          "OLLAMA_CONTEXT_LENGTH": "4096",
+          "OLLAMA_FLASH_ATTENTION": "1",
+          "OLLAMA_NOPRUNE": "1"
+        }
+      },
+      "idle_rss_bytes": 966340608,
+      "idle_rss_breakdown": [
+        {
+          "name": "ollama",
+          "rss_bytes": 41377792
+        },
+        {
+          "name": "llama-server",
+          "rss_bytes": 924962816
+        }
+      ],
+      "overall_peak_rss_bytes": 1244880896,
+      "argv": [
+        "ollama",
+        "serve"
+      ],
+      "finished_at": "2026-12-03T11:43:53Z"
+    },
+    {
+      "runtime": "llamacpp",
+      "model": "gemma3-1b",
+      "status": "ok",
+      "started_at": "2026-12-03T11:43:53Z",
+      "ready_s": 0.7537622859999829,
+      "describe": {
+        "argv": [
+          "llama-server",
+          "--model",
+          "models/gguf/gemma3-1b/gemma-3-1b-it-Q4_K_M.gguf",
+          "--host",
+          "127.0.0.1",
+          "--port",
+          "56781",
+          "--threads",
+          "4",
+          "--ctx-size",
+          "4096",
+          "--batch-size",
+          "512",
+          "--ubatch-size",
+          "512",
+          "--parallel",
+          "1",
+          "--flash-attn",
+          "on",
+          "--no-webui"
+        ],
+        "build_info": "b12948-18264f8ee",
+        "n_ctx": 4096,
+        "total_slots": 1,
+        "model_path": "models/gguf/gemma3-1b/gemma-3-1b-it-Q4_K_M.gguf",
+        "model_ftype": "Q4_K - Medium",
+        "gguf_file": "models/gguf/gemma3-1b/gemma-3-1b-it-Q4_K_M.gguf",
+        "gguf_size": 806058240,
+        "gguf_sha256": "8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135",
+        "gguf_sha256_match": true
+      },
+      "idle_rss_bytes": 1004093440,
+      "idle_rss_breakdown": [
+        {
+          "name": "llama-server",
+          "rss_bytes": 1004093440
+        }
+      ],
+      "overall_peak_rss_bytes": 1281589248,
+      "argv": [
+        "llama-server",
+        "--model",
+        "models/gguf/gemma3-1b/gemma-3-1b-it-Q4_K_M.gguf",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "56781",
+        "--threads",
+        "4",
+        "--ctx-size",
+        "4096",
+        "--batch-size",
+        "512",
+        "--ubatch-size",
+        "512",
+        "--parallel",
+        "1",
+        "--flash-attn",
+        "on",
+        "--no-webui"
+      ],
+      "finished_at": "2026-12-03T11:45:11Z"
+    },
+    {
+      "runtime": "llamacpp",
+      "model": "qwen2.5-1.5b",
+      "status": "ok",
+      "started_at": "2026-12-03T11:45:11Z",
+      "ready_s": 1.007670738999991,
+      "describe": {
+        "argv": [
+          "llama-server",
+          "--model",
+          "models/gguf/qwen2.5-1.5b/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf",
+          "--host",
+          "127.0.0.1",
+          "--port",
+          "55137",
+          "--threads",
+          "4",
+          "--ctx-size",
+          "4096",
+          "--batch-size",
+          "512",
+          "--ubatch-size",
+          "512",
+          "--parallel",
+          "1",
+          "--flash-attn",
+          "on",
+          "--no-webui"
+        ],
+        "build_info": "b12948-18264f8ee",
+        "n_ctx": 4096,
+        "total_slots": 1,
+        "model_path": "models/gguf/qwen2.5-1.5b/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf",
+        "model_ftype": "Q4_K - Medium",
+        "gguf_file": "models/gguf/qwen2.5-1.5b/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf",
+        "gguf_size": 986048768,
+        "gguf_sha256": "1adf0b11065d8ad2e8123ea110d1ec956dab4ab038eab665614adba04b6c3370",
+        "gguf_sha256_match": true
+      },
+      "idle_rss_bytes": 1814708224,
+      "idle_rss_breakdown": [
+        {
+          "name": "llama-server",
+          "rss_bytes": 1814708224
+        }
+      ],
+      "overall_peak_rss_bytes": 2094612480,
+      "argv": [
+        "llama-server",
+        "--model",
+        "models/gguf/qwen2.5-1.5b/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "55137",
+        "--threads",
+        "4",
+        "--ctx-size",
+        "4096",
+        "--batch-size",
+        "512",
+        "--ubatch-size",
+        "512",
+        "--parallel",
+        "1",
+        "--flash-attn",
+        "on",
+        "--no-webui"
+      ],
+      "finished_at": "2026-12-03T11:46:35Z"
+    },
+    {
+      "runtime": "ollama",
+      "model": "qwen2.5-1.5b",
+      "status": "ok",
+      "started_at": "2026-12-03T11:46:35Z",
+      "ready_s": 0.2515947550000419,
+      "describe": {
+        "version": "0.40.19",
+        "model": {
+          "tag": "qwen2.5:1.5b-instruct-q4_K_M",
+          "details": {
+            "parent_model": "",
+            "format": "gguf",
+            "family": "qwen2",
+            "families": [
+              "qwen2"
+            ],
+            "parameter_size": "1.5B",
+            "quantization_level": "Q4_K_M"
+          },
+          "model_digest": "sha256:183715c435899236895da3869489cc30ac241476b4971a20285b1a462818a5b4",
+          "model_digest_expected": "sha256:183715c435899236895da3869489cc30ac241476b4971a20285b1a462818a5b4",
+          "model_digest_match": true,
+          "manifest_digest": "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
+          "size": 986061892
+        },
+        "loaded": [
+          {
+            "name": "qwen2.5:1.5b-instruct-q4_K_M",
+            "size": 1173136342,
+            "size_vram": 0,
+            "context_length": 4096
+          }
+        ],
+        "engine": [
+          {
+            "name": "llama-server",
+            "cmdline": [
+              "~/work/_temp/ollama/lib/ollama/llama-server",
+              "--model",
+              "~/.ollama/models/blobs/sha256-183715c435899236895da3869489cc30ac241476b4971a20285b1a462818a5b4",
+              "--port",
+              "34279",
+              "--host",
+              "127.0.0.1",
+              "--no-webui",
+              "--offline",
+              "-c",
+              "4096",
+              "-np",
+              "1",
+              "--log-verbosity",
+              "4",
+              "--no-log-prefix",
+              "--no-log-timestamps",
+              "--no-jinja",
+              "--chat-template",
+              "chatml",
+              "--load-mode",
+              "none",
+              "--flash-attn",
+              "on",
+              "-b",
+              "512",
+              "-ub",
+              "512",
+              "-t",
+              "4",
+              "--context-shift",
+              "--keep",
+              "4"
+            ],
+            "version_text": "version: 1.0.0-dev (build 1, commit 52f6e0247)\nbuilt with GNU 13.3.1 for Linux x86_64"
+          }
+        ],
+        "env": {
+          "OLLAMA_VERSION": "v0.40.19",
+          "OLLAMA_HOST": "127.0.0.1:33989",
+          "OLLAMA_NUM_PARALLEL": "1",
+          "OLLAMA_MAX_LOADED_MODELS": "1",
+          "OLLAMA_KEEP_ALIVE": "30m",
+          "OLLAMA_CONTEXT_LENGTH": "4096",
+          "OLLAMA_FLASH_ATTENTION": "1",
+          "OLLAMA_NOPRUNE": "1"
+        }
+      },
+      "idle_rss_bytes": 1227345920,
+      "idle_rss_breakdown": [
+        {
+          "name": "ollama",
+          "rss_bytes": 41209856
+        },
+        {
+          "name": "llama-server",
+          "rss_bytes": 1186136064
+        }
+      ],
+      "overall_peak_rss_bytes": 1511796736,
+      "argv": [
+        "ollama",
+        "serve"
+      ],
+      "finished_at": "2026-12-03T11:47:59Z"
+    },
+    {
+      "runtime": "ollama",
+      "model": "smollm2-1.7b",
+      "status": "ok",
+      "started_at": "2026-12-03T11:47:59Z",
+      "ready_s": 0.2516094250000833,
+      "describe": {
+        "version": "0.40.19",
+        "model": {
+          "tag": "smollm2:1.7b-instruct-q4_K_M",
+          "details": {
+            "parent_model": "",
+            "format": "gguf",
+            "family": "llama",
+            "families": [
+              "llama"
+            ],
+            "parameter_size": "1.7B",
+            "quantization_level": "Q4_K_M"
+          },
+          "model_digest": "sha256:decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33",
+          "model_digest_expected": "sha256:decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33",
+          "model_digest_match": true,
+          "manifest_digest": "8ea75f835db9a9b29bb19d2740ea8217e3027e687e5f66b42fd44ff9cbaa4cb9",
+          "size": 1055623415
+        },
+        "loaded": [
+          {
+            "name": "smollm2:1.7b-instruct-q4_K_M",
+            "size": 1934853405,
+            "size_vram": 0,
+            "context_length": 4096
+          }
+        ],
+        "engine": [
+          {
+            "name": "llama-server",
+            "cmdline": [
+              "~/work/_temp/ollama/lib/ollama/llama-server",
+              "--model",
+              "~/.ollama/models/blobs/sha256-decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33",
+              "--port",
+              "39205",
+              "--host",
+              "127.0.0.1",
+              "--no-webui",
+              "--offline",
+              "-c",
+              "4096",
+              "-np",
+              "1",
+              "--log-verbosity",
+              "4",
+              "--no-log-prefix",
+              "--no-log-timestamps",
+              "--no-jinja",
+              "--chat-template",
+              "chatml",
+              "--load-mode",
+              "none",
+              "--flash-attn",
+              "on",
+              "-b",
+              "512",
+              "-ub",
+              "512",
+              "-t",
+              "4",
+              "--context-shift",
+              "--keep",
+              "4"
+            ],
+            "version_text": "version: 1.0.0-dev (build 1, commit 52f6e0247)\nbuilt with GNU 13.3.1 for Linux x86_64"
+          }
+        ],
+        "env": {
+          "OLLAMA_VERSION": "v0.40.19",
+          "OLLAMA_HOST": "127.0.0.1:43607",
+          "OLLAMA_NUM_PARALLEL": "1",
+          "OLLAMA_MAX_LOADED_MODELS": "1",
+          "OLLAMA_KEEP_ALIVE": "30m",
+          "OLLAMA_CONTEXT_LENGTH": "4096",
+          "OLLAMA_FLASH_ATTENTION": "1",
+          "OLLAMA_NOPRUNE": "1"
+        }
+      },
+      "idle_rss_bytes": 1952788480,
+      "idle_rss_breakdown": [
+        {
+          "name": "ollama",
+          "rss_bytes": 40808448
+        },
+        {
+          "name": "llama-server",
+          "rss_bytes": 1911980032
+        }
+      ],
+      "overall_peak_rss_bytes": 3530481664,
+      "argv": [
+        "ollama",
+        "serve"
+      ],
+      "finished_at": "2026-12-03T11:49:51Z"
+    },
+    {
+      "runtime": "llamacpp",
+      "model": "smollm2-1.7b",
+      "status": "ok",
+      "started_at": "2026-12-03T11:49:51Z",
+      "ready_s": 1.2574470359999168,
+      "describe": {
+        "argv": [
+          "llama-server",
+          "--model",
+          "models/gguf/smollm2-1.7b/smollm2-1.7b-instruct-q4_k_m.gguf",
+          "--host",
+          "127.0.0.1",
+          "--port",
+          "41355",
+          "--threads",
+          "4",
+          "--ctx-size",
+          "4096",
+          "--batch-size",
+          "512",
+          "--ubatch-size",
+          "512",
+          "--parallel",
+          "1",
+          "--flash-attn",
+          "on",
+          "--no-webui"
+        ],
+        "build_info": "b12948-18264f8ee",
+        "n_ctx": 4096,
+        "total_slots": 1,
+        "model_path": "models/gguf/smollm2-1.7b/smollm2-1.7b-instruct-q4_k_m.gguf",
+        "model_ftype": "Q4_K - Medium",
+        "gguf_file": "models/gguf/smollm2-1.7b/smollm2-1.7b-instruct-q4_k_m.gguf",
+        "gguf_size": 1055609536,
+        "gguf_sha256": "decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33",
+        "gguf_sha256_match": true
+      },
+      "idle_rss_bytes": 2678505472,
+      "idle_rss_breakdown": [
+        {
+          "name": "llama-server",
+          "rss_bytes": 2678505472
+        }
+      ],
+      "overall_peak_rss_bytes": 4254302208,
+      "argv": [
+        "llama-server",
+        "--model",
+        "models/gguf/smollm2-1.7b/smollm2-1.7b-instruct-q4_k_m.gguf",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "41355",
+        "--threads",
+        "4",
+        "--ctx-size",
+        "4096",
+        "--batch-size",
+        "512",
+        "--ubatch-size",
+        "512",
+        "--parallel",
+        "1",
+        "--flash-attn",
+        "on",
+        "--no-webui"
+      ],
+      "finished_at": "2026-12-03T11:51:43Z"
+    },
+    {
+      "runtime": "llamacpp",
+      "model": "llama3.2-3b",
+      "status": "ok",
+      "started_at": "2026-12-03T11:51:43Z",
+      "ready_s": 1.7613704819999612,
+      "describe": {
+        "argv": [
+          "llama-server",
+          "--model",
+          "models/gguf/llama3.2-3b/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+          "--host",
+          "127.0.0.1",
+          "--port",
+          "43909",
+          "--threads",
+          "4",
+          "--ctx-size",
+          "4096",
+          "--batch-size",
+          "512",
+          "--ubatch-size",
+          "512",
+          "--parallel",
+          "1",
+          "--flash-attn",
+          "on",
+          "--no-webui"
+        ],
+        "build_info": "b12948-18264f8ee",
+        "n_ctx": 4096,
+        "total_slots": 1,
+        "model_path": "models/gguf/llama3.2-3b/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+        "model_ftype": "Q4_K - Medium",
+        "gguf_file": "models/gguf/llama3.2-3b/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+        "gguf_size": 2019377696,
+        "gguf_sha256": "6c1a2b41161032677be168d354123594c0e6e67d2b9227c84f296ad037c728ff",
+        "gguf_sha256_match": true
+      },
+      "idle_rss_bytes": 3957121024,
+      "idle_rss_breakdown": [
+        {
+          "name": "llama-server",
+          "rss_bytes": 3957121024
+        }
+      ],
+      "overall_peak_rss_bytes": 4878057472,
+      "argv": [
+        "llama-server",
+        "--model",
+        "models/gguf/llama3.2-3b/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "43909",
+        "--threads",
+        "4",
+        "--ctx-size",
+        "4096",
+        "--batch-size",
+        "512",
+        "--ubatch-size",
+        "512",
+        "--parallel",
+        "1",
+        "--flash-attn",
+        "on",
+        "--no-webui"
+      ],
+      "finished_at": "2026-12-03T11:54:36Z"
+    },
+    {
+      "runtime": "ollama",
+      "model": "llama3.2-3b",
+      "status": "ok",
+      "started_at": "2026-12-03T11:54:36Z",
+      "ready_s": 0.2513657649999459,
+      "describe": {
+        "version": "0.40.19",
+        "model": {
+          "tag": "llama3.2:3b-instruct-q4_K_M",
+          "details": {
+            "parent_model": "",
+            "format": "gguf",
+            "family": "llama",
+            "families": [
+              "llama"
+            ],
+            "parameter_size": "3.2B",
+            "quantization_level": "Q4_K_M"
+          },
+          "model_digest": "sha256:dde5aa3fc5ffc17176b5e8bdc82f587b24b2678c6c66101bf7da77af9f7ccdff",
+          "model_digest_expected": "sha256:dde5aa3fc5ffc17176b5e8bdc82f587b24b2678c6c66101bf7da77af9f7ccdff",
+          "model_digest_match": true,
+          "manifest_digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+          "size": 2019393189
+        },
+        "loaded": [
+          {
+            "name": "llama3.2:3b-instruct-q4_K_M",
+            "size": 2567826307,
+            "size_vram": 0,
+            "context_length": 4096
+          }
+        ],
+        "engine": [
+          {
+            "name": "llama-server",
+            "cmdline": [
+              "~/work/_temp/ollama/lib/ollama/llama-server",
+              "--model",
+              "~/.ollama/models/blobs/sha256-dde5aa3fc5ffc17176b5e8bdc82f587b24b2678c6c66101bf7da77af9f7ccdff",
+              "--port",
+              "45641",
+              "--host",
+              "127.0.0.1",
+              "--no-webui",
+              "--offline",
+              "-c",
+              "4096",
+              "-np",
+              "1",
+              "--log-verbosity",
+              "4",
+              "--no-log-prefix",
+              "--no-log-timestamps",
+              "--no-jinja",
+              "--chat-template",
+              "chatml",
+              "--load-mode",
+              "none",
+              "--flash-attn",
+              "on",
+              "-b",
+              "512",
+              "-ub",
+              "512",
+              "-t",
+              "4",
+              "--context-shift",
+              "--keep",
+              "4"
+            ],
+            "version_text": "version: 1.0.0-dev (build 1, commit 52f6e0247)\nbuilt with GNU 13.3.1 for Linux x86_64"
+          }
+        ],
+        "env": {
+          "OLLAMA_VERSION": "v0.40.19",
+          "OLLAMA_HOST": "127.0.0.1:47549",
+          "OLLAMA_NUM_PARALLEL": "1",
+          "OLLAMA_MAX_LOADED_MODELS": "1",
+          "OLLAMA_KEEP_ALIVE": "30m",
+          "OLLAMA_CONTEXT_LENGTH": "4096",
+          "OLLAMA_FLASH_ATTENTION": "1",
+          "OLLAMA_NOPRUNE": "1"
+        }
+      },
+      "idle_rss_bytes": 2639691776,
+      "idle_rss_breakdown": [
+        {
+          "name": "ollama",
+          "rss_bytes": 41873408
+        },
+        {
+          "name": "llama-server",
+          "rss_bytes": 2597818368
+        }
+      ],
+      "overall_peak_rss_bytes": 3560701952,
+      "argv": [
+        "ollama",
+        "serve"
+      ],
+      "finished_at": "2026-12-03T11:57:25Z"
+    }
+  ]
+}
