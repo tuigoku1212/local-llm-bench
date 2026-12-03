@@ -1,0 +1,51 @@
+# Field notes: three winters of running a volunteer air-quality network
+
+These notes describe how a small group of volunteers built, operated and gradually improved a network of low-cost particulate sensors in a river-valley town of about forty thousand people. They are written for groups who are about to start something similar and who would rather learn from our mistakes than repeat them. Nothing here is a scientific study. The numbers are approximate, the methods changed as we went, and several of our early assumptions turned out to be wrong.
+
+## Hardware
+
+We started with twelve sensor kits, each built around an optical particle counter, a temperature and humidity probe, a small single-board computer and a weatherproof enclosure. The optical counters estimate the mass concentration of fine particles by measuring how much light is scattered as a fan pulls air through a narrow chamber. They are cheap, light and easy to replace, but they are not reference instruments. Their readings drift with humidity, they over-count when fog or mist is present, and two units from the same production batch can disagree by a fifth on the same air.
+
+The enclosures caused more trouble than the electronics. Our first design used a sealed plastic box with a single intake. In summer it trapped heat, which pushed the internal temperature well above the outside air and confused the humidity correction. In winter, condensation formed on the inside of the lid and dripped onto the circuit board. The second design used a louvred radiation shield, the kind weather observers use for thermometers, with the particle counter mounted vertically so that water could not pool in the inlet. Failures dropped from roughly one unit a month to one a season.
+
+## Siting
+
+Where a sensor sits matters as much as what it is. A unit mounted beside a kitchen extractor fan or a stove chimney reports the habits of one household rather than the air of a neighbourhood. We wrote a short siting checklist: at least two metres above the ground, at least ten metres from any chimney or vent, clear airflow on at least three sides, no direct exposure to a busy road unless the road itself was the thing being studied, and a host who agreed to keep the site unchanged for a full year.
+
+The last rule was the hardest to keep. Hosts moved house, renovated, planted hedges or simply grew tired of the blinking light in the garden. Every change of site broke the continuity of a record, so we started asking hosts for a written note of anything that changed nearby, however small. Those notes later explained several puzzling jumps in the data, including one that turned out to be a neighbour's new barbecue.
+
+## Calibration
+
+Because low-cost counters drift, we placed every new unit for two weeks beside a reference-grade monitor run by the regional environment office, which let us use a corner of its fenced compound. From those two weeks we fitted a simple correction for each unit: a linear model of the reference reading against the raw sensor reading and the relative humidity. We repeated the exercise every autumn, because the sensors aged and because the mix of particle sources changed between seasons.
+
+The correction models were modest, but they mattered. Before correction, the network regularly reported pollution episodes on foggy mornings that the reference monitor did not see. After correction, most of those false alarms disappeared, and the remaining disagreements usually pointed to a fault in a particular unit, such as a fan clogged with spider webs.
+
+## Data pipeline
+
+Each unit sent a reading every two minutes to a small server looked after by one of the volunteers. The server stored the raw values, the version of the correction model applied and a quality flag. We kept raw values forever and recomputed corrected values whenever a model changed, so that a better calibration in year three could improve the record from year one. The public dashboard showed hourly averages, never two-minute values, because short spikes from a passing lorry or a lit cigarette were alarming without being informative.
+
+We learned to treat missing data as information. A unit that went silent at the same hour every night usually had a power problem; a unit whose readings became perfectly flat had a stuck fan; a unit whose humidity stayed at one hundred percent for days had water inside it. A short script checked for these patterns every morning and sent a list of suspect units to whoever was on duty that week.
+
+## Power and connectivity
+
+Most units ran on mains power through an outdoor socket, with a small battery to ride through short interruptions. Six units relied on solar panels, which worked well from spring to autumn and poorly in the darkest weeks of winter, exactly when wood smoke made the data most interesting. In the end we reduced the sampling rate on the solar units during winter and accepted gaps, rather than buying larger panels that the hosts did not want on their fences.
+
+Connectivity came from household wireless networks. That was cheap but fragile: routers were replaced, passwords changed and guest networks were switched off without warning. A second-hand cellular modem on the three most important units cost a few euros a month and removed most of the late-night troubleshooting calls.
+
+## Community and governance
+
+The technical work was the easy part. Deciding who could see the data, who could change the correction models and how to answer questions from the local newspaper took far more meetings. We adopted three rules. First, the raw data and the code are public. Second, any change to a correction model is written down with a reason and a date before it is deployed. Third, nobody speaks to the press about a single sensor; statements are made about the network as a whole, and only after two volunteers have checked the numbers.
+
+## Costs and time
+
+Each kit cost a little under one hundred euros in parts, and the cellular modems added a small monthly fee. The money was never the real constraint. Time was. Building a unit took an evening, but keeping twelve of them running took two or three hours a week across the whole group, most of it spent on site visits, cleaning inlets, replacing fans and talking to hosts. When one volunteer moved away in the second year, a third of the maintenance knowledge left with her, because it had never been written down.
+
+After that we kept a maintenance log for every unit, with photographs of the site, the date of each visit, what was found and what was replaced. We also paired every new volunteer with an experienced one for their first three visits. The log turned out to be useful for more than continuity: when we compared it with the data, we found that units cleaned in early autumn produced noticeably more stable readings through the winter than units cleaned only when they failed. A small amount of routine care was worth more than any clever correction applied after the fact.
+
+## What the data showed
+
+Over three winters the pattern was consistent. On cold, still evenings, fine-particle levels in the lower part of the valley rose sharply between six and ten o'clock and stayed high until the morning breeze arrived. The upper streets, only forty metres higher, often saw a third of the concentration. Traffic added a steady background during the day, but the evening peaks followed the use of wood stoves, and they were largest at weekends and on holidays, when more households lit a fire for comfort rather than for heat.
+
+## What we would do differently
+
+1.

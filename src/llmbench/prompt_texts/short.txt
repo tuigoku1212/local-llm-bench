@@ -1,0 +1,3 @@
+The following field guide explains, step by step, how to build and look after a small solar-powered weather station for a school garden. Each step lists the parts needed, why they matter, and the mistakes beginners make most often.
+
+Step 1:
