@@ -1,0 +1,24 @@
+# Model weights never enter the repository
+models/
+*.gguf
+*.safetensors
+
+# Server logs can be large; keep raw.jsonl / run.json / summary / report / chart
+results/*/*/logs/
+results/**/*.part
+results/_fetch/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
