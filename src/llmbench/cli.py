@@ -159,7 +159,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--llamacpp-args",
         default="",
         help="extra llama-server arguments for an experiment, as one string; "
-        'write it with "=", e.g. --llamacpp-args="--no-mmap"',
+        'write it with "=", e.g. --llamacpp-args="--load-mode none"',
     )
     p.add_argument("--no-report", action="store_true", help="skip report.md / chart")
 

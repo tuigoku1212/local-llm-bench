@@ -30,7 +30,7 @@ on:
           - "ollama"
           - "llamacpp"
       llamacpp_args:
-        description: "Experiment only: extra llama-server arguments, e.g. --no-mmap (Ollama keeps its defaults)"
+        description: "Experiment only: extra llama-server arguments, e.g. --load-mode none (Ollama keeps its defaults)"
         type: string
         default: ""
 

@@ -230,7 +230,7 @@ def test_report_names_an_experiment_flag(tmp_path):
     meta_path = run_dir / "run.json"
     meta = json.loads(meta_path.read_text())
     assert "Experiment" not in write_report(run_dir, chart=False)["report"].read_text()
-    meta["settings"]["llamacpp_extra"] = ["--no-mmap"]
+    meta["settings"]["llamacpp_extra"] = ["--load-mode", "none"]
     meta_path.write_text(json.dumps(meta))
     text = write_report(run_dir, chart=False)["report"].read_text()
-    assert "**Experiment:** llama-server also ran with `--no-mmap`" in text
+    assert "**Experiment:** llama-server also ran with `--load-mode none`" in text

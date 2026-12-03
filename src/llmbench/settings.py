@@ -40,7 +40,7 @@ class BenchSettings:
     request_timeout_s: float = 900.0
     ready_timeout_s: float = 600.0
     llamacpp_extra: tuple[str, ...] = ()
-    """Extra ``llama-server`` arguments, for one-off experiments (e.g. ``--no-mmap``)."""
+    """Extra ``llama-server`` arguments, for one-off experiments (e.g. ``--load-mode none``)."""
 
     def validate(self) -> BenchSettings:
         problems = []

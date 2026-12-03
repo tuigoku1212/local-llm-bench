@@ -195,9 +195,9 @@ def test_system_info_has_no_identifying_fields():
 
 def test_llamacpp_extra_args_are_appended_and_validated(tmp_path):
     rt = LlamaCppRuntime(binary="llama-server", gguf_dir=tmp_path)
-    settings = BenchSettings(threads=4, llamacpp_extra=("--no-mmap", "--cache-ram", "0"))
+    settings = BenchSettings(threads=4, llamacpp_extra=("--load-mode", "none", "--cache-ram", "0"))
     argv = rt.server_argv(MODEL, settings.validate(), 8099)
-    assert argv[-3:] == ["--no-mmap", "--cache-ram", "0"]
+    assert argv[-4:] == ["--load-mode", "none", "--cache-ram", "0"]
     assert rt.server_argv(MODEL, SETTINGS, 8099)[-1] == "--no-webui"
     with pytest.raises(ValueError, match="llamacpp_extra"):
         BenchSettings(llamacpp_extra=("",)).validate()
