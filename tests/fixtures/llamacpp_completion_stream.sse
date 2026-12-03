@@ -1,0 +1,20 @@
+:
+
+data: {"index":0,"content":" Choose","tokens":[19114],"stop":false,"id_slot":0,"tokens_predicted":1,"tokens_evaluated":60}
+
+data: {"index":0,"content":" a","tokens":[253],"stop":false,"id_slot":0,"tokens_predicted":2,"tokens_evaluated":60}
+
+data: {"index":0,"content":" sunny","tokens":[18656],"stop":false,"id_slot":0,"tokens_predicted":3,"tokens_evaluated":60}
+
+data: {"index":0,"content":",","tokens":[28],"stop":false,"id_slot":0,"tokens_predicted":4,"tokens_evaluated":60}
+
+data: {"index":0,"content":" open","tokens":[1314],"stop":false,"id_slot":0,"tokens_predicted":5,"tokens_evaluated":60}
+
+data: {"index":0,"content":" spot","tokens":[3483],"stop":false,"id_slot":0,"tokens_predicted":6,"tokens_evaluated":60}
+
+data: {"index":0,"content":" for","tokens":[327],"stop":false,"id_slot":0,"tokens_predicted":7,"tokens_evaluated":60}
+
+data: {"index":0,"content":" the","tokens":[260],"stop":false,"id_slot":0,"tokens_predicted":8,"tokens_evaluated":60}
+
+data: {"index":0,"content":"","tokens":[],"id_slot":0,"stop":true,"model":"gpt-3.5-turbo","tokens_predicted":8,"tokens_evaluated":60,"generation_settings":{"n_predict":8,"seed":42,"temperature":0.0,"ignore_eos":true,"stream":true},"prompt":"<|im_start|>Amber copy.","has_new_line":false,"truncated":false,"stop_type":"limit","stopping_word":"","tokens_cached":67,"timings":{"cache_n":1,"prompt_n":59,"prompt_ms":348.112,"prompt_per_token_ms":5.900,"prompt_per_second":169.486,"predicted_n":8,"predicted_ms":118.4,"predicted_per_token_ms":14.8,"predicted_per_second":67.567}}
+

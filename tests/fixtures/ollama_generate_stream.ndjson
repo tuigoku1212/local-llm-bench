@@ -1,0 +1,9 @@
+{"model":"smollm2:1.7b-instruct-q4_K_M","created_at":"2026-12-03T10:15:00.412337Z","response":" Choose","done":false}
+{"model":"smollm2:1.7b-instruct-q4_K_M","created_at":"2026-12-03T10:15:00.427911Z","response":" a","done":false}
+{"model":"smollm2:1.7b-instruct-q4_K_M","created_at":"2026-12-03T10:15:00.443102Z","response":" sunny","done":false}
+{"model":"smollm2:1.7b-instruct-q4_K_M","created_at":"2026-12-03T10:15:00.458530Z","response":",","done":false}
+{"model":"smollm2:1.7b-instruct-q4_K_M","created_at":"2026-12-03T10:15:00.474021Z","response":" open","done":false}
+{"model":"smollm2:1.7b-instruct-q4_K_M","created_at":"2026-12-03T10:15:00.489716Z","response":" spot","done":false}
+{"model":"smollm2:1.7b-instruct-q4_K_M","created_at":"2026-12-03T10:15:00.505244Z","response":" for","done":false}
+{"model":"smollm2:1.7b-instruct-q4_K_M","created_at":"2026-12-03T10:15:00.520879Z","response":" the","done":false}
+{"model":"smollm2:1.7b-instruct-q4_K_M","created_at":"2026-12-03T10:15:00.533418Z","response":"","done":true,"done_reason":"length","total_duration":521046125,"load_duration":31044208,"prompt_eval_count":60,"prompt_eval_cached_count":1,"prompt_eval_duration":354000000,"eval_count":8,"eval_duration":121000000}
