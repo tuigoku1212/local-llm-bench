@@ -1,0 +1,253 @@
+# Ollama vs llama.cpp llama-server on 4-vCPU GitHub-hosted runners, CPU only.
+#
+# Run it from the Actions tab ("bench" -> "Run workflow"). Each runner uploads its own
+# results/<label>/<timestamp>/ folder; the `compare` job merges them into one Markdown table.
+#
+# Pinned here and verified on 2026-12-03 against the GitHub releases API (asset `digest` field):
+#   Ollama     v0.40.19  (bundles llama.cpp b12734 as its inference engine)
+#   llama.cpp  b12948    (CPU build with every x86/ARM variant; the best one is picked at load)
+# Everything else (runner image, CPU model, kernel, Python, uv) is recorded in run.json.
+
+name: bench
+
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: "Models: a set name from models.toml (ci, extended), 'all', or comma-separated ids"
+        type: string
+        default: ci
+      reps:
+        description: "Measured repetitions per prompt (warm-up is extra and discarded)"
+        type: number
+        default: 5
+      runtimes:
+        description: "Runtimes to measure"
+        type: choice
+        default: "ollama,llamacpp"
+        options:
+          - "ollama,llamacpp"
+          - "ollama"
+          - "llamacpp"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench
+  cancel-in-progress: false
+
+env:
+  OLLAMA_VERSION: v0.40.19
+  LLAMACPP_TAG: b12948
+  PYTHON_VERSION: "3.12"
+  # Inputs reach shell steps only through these variables, never by direct interpolation.
+  MODELS: ${{ inputs.models }}
+  REPS: ${{ inputs.reps }}
+  RUNTIMES: ${{ inputs.runtimes }}
+
+jobs:
+  bench:
+    name: bench (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            label: ubuntu-latest-x64
+            ollama_asset: ollama-linux-amd64.tar.zst
+            ollama_sha256: 8eb99f9dd91c82f4c51a2c891415bfbdf07bd43f627d82514c47dfd613d2070f
+            llamacpp_asset: llama-b12948-bin-ubuntu-x64.tar.gz
+            llamacpp_sha256: 27b7dc99d1a8b3a896588328c41c5f16fa67dc9386304162468f2cd6507f70b8
+            save_cache: true
+          - os: ubuntu-24.04-arm
+            label: ubuntu-24.04-arm64
+            ollama_asset: ollama-linux-arm64.tar.zst
+            ollama_sha256: 29e1dd8826628d73c49655b497c70cb3f3c40f7d0d43ca8f8a150a4e6e4dbc72
+            llamacpp_asset: llama-b12948-bin-ubuntu-arm64.tar.gz
+            llamacpp_sha256: 7d18d31cc15d9df4b60c89234e87a813d542f1cb5b6dfc93c3c91fcd169019c7
+            save_cache: false
+    env:
+      LABEL: ${{ matrix.label }}
+    steps:
+      - name: Validate inputs
+        run: |
+          set -euo pipefail
+          [[ "$MODELS" =~ ^[a-z0-9.,_\ -]+$ ]] || { echo "::error::models: unexpected characters"; exit 1; }
+          if ! [[ "$REPS" =~ ^[0-9]+$ ]] || (( REPS < 1 || REPS > 20 )); then
+            echo "::error::reps must be 1-20"; exit 1
+          fi
+          [[ "$RUNTIMES" =~ ^[a-z,]+$ ]] || { echo "::error::runtimes: unexpected characters"; exit 1; }
+          echo "OUT_DIR=results/$LABEL/$(date -u +%Y%m%dT%H%M%SZ)" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v7
+
+      - name: Free disk space (model files need ~15-30 GB)
+        run: |
+          df -h / "$RUNNER_TEMP"
+          for d in /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+                   /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift; do
+            if [ -d "$d" ]; then sudo rm -rf "$d"; fi
+          done
+          df -h / "$RUNNER_TEMP"
+
+      - name: System packages (zstd, OpenMP runtime)
+        run: |
+          set -euo pipefail
+          need=()
+          command -v zstd >/dev/null || need+=(zstd)
+          ldconfig -p | grep -q 'libgomp\.so\.1' || need+=(libgomp1)
+          if [ "${#need[@]}" -gt 0 ]; then
+            sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends "${need[@]}"
+          fi
+          lscpu
+
+      - uses: astral-sh/setup-uv@v10.4.1
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: false  # keep the 10 GB repository cache for model files
+
+      - name: Install llmbench (locked)
+        run: uv sync --locked --no-dev --extra charts
+
+      - name: Install Ollama ${{ env.OLLAMA_VERSION }} (release asset, sha256-verified)
+        env:
+          ASSET: ${{ matrix.ollama_asset }}
+          SHA256: ${{ matrix.ollama_sha256 }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/$ASSET"
+          curl -fsSL --retry 3 --retry-delay 5 -o "$archive" \
+            "https://github.com/ollama/ollama/releases/download/$OLLAMA_VERSION/$ASSET"
+          echo "$SHA256  $archive" | sha256sum -c -
+          dest="$RUNNER_TEMP/ollama"
+          mkdir -p "$dest"
+          zstd -dc "$archive" | tar -x -C "$dest"
+          rm -f "$archive"
+          test -x "$dest/bin/ollama"
+          echo "$dest/bin" >> "$GITHUB_PATH"
+          "$dest/bin/ollama" --version || true
+
+      - name: Install llama.cpp ${{ env.LLAMACPP_TAG }} (release asset, sha256-verified)
+        env:
+          ASSET: ${{ matrix.llamacpp_asset }}
+          SHA256: ${{ matrix.llamacpp_sha256 }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/$ASSET"
+          curl -fsSL --retry 3 --retry-delay 5 -o "$archive" \
+            "https://github.com/ggml-org/llama.cpp/releases/download/$LLAMACPP_TAG/$ASSET"
+          echo "$SHA256  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          rm -f "$archive"
+          dir="$RUNNER_TEMP/llama-$LLAMACPP_TAG"
+          test -x "$dir/llama-server"
+          echo "$dir" >> "$GITHUB_PATH"
+          "$dir/llama-server" --version
+
+      - name: Resolve model selection
+        id: sel
+        run: |
+          set -euo pipefail
+          ids="$(uv run --no-sync llmbench models --select "$MODELS" --ids)"
+          echo "ids=$ids" >> "$GITHUB_OUTPUT"
+          echo "hash=$(printf '%s' "$ids" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          uv run --no-sync llmbench models --select "$MODELS"
+
+      # GGUFs are cached (the x86 leg saves, both legs restore). Ollama's own copies are pulled
+      # from registry.ollama.ai each run: both stores together would not fit the 10 GB cache.
+      - name: Restore GGUF cache
+        id: gguf-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: models/gguf
+          key: gguf-v1-${{ hashFiles('models.toml') }}-${{ steps.sel.outputs.hash }}
+          restore-keys: |
+            gguf-v1-${{ hashFiles('models.toml') }}-
+
+      - name: Fetch models (GGUF from huggingface.co, sha256-verified; ollama pull)
+        id: fetch
+        run: |
+          uv run --no-sync llmbench fetch --select "$MODELS" --runtime "$RUNTIMES" \
+            --log-dir "results/_fetch/$LABEL"
+
+      - name: Check GGUF cache size
+        id: gguf-size
+        if: matrix.save_cache && steps.gguf-cache.outputs.cache-hit != 'true'
+        run: |
+          bytes=$(du -sb models/gguf 2>/dev/null | cut -f1 || echo 0)
+          echo "GGUF folder: $bytes bytes"
+          # Stay well under the 10 GB per-repository cache limit.
+          if [ "${bytes:-0}" -gt 0 ] && [ "$bytes" -lt 9000000000 ]; then
+            echo "fits=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save GGUF cache
+        if: steps.gguf-size.outputs.fits == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: models/gguf
+          key: gguf-v1-${{ hashFiles('models.toml') }}-${{ steps.sel.outputs.hash }}
+
+      # Runs even if one download failed: that model's pairs are recorded as failed, the rest
+      # are measured, and the job still ends red.
+      - name: Benchmark
+        if: ${{ !cancelled() && steps.sel.outcome == 'success' }}
+        timeout-minutes: 90
+        run: |
+          uv run --no-sync llmbench run \
+            --select "$MODELS" --runtime "$RUNTIMES" --reps "$REPS" \
+            --label "$LABEL" --out "$OUT_DIR"
+
+      - name: Report (also after a failed or timed-out run)
+        if: always() && hashFiles(format('{0}/run.json', env.OUT_DIR)) != ''
+        run: |
+          [ -f "$OUT_DIR/report.md" ] || uv run --no-sync llmbench report "$OUT_DIR"
+          # The chart is a relative image link; it lives in the artifact, not the summary.
+          grep -v '^!\[' "$OUT_DIR/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: results-${{ matrix.label }}
+          path: |
+            results/
+          if-no-files-found: warn
+          retention-days: 90
+
+  compare:
+    needs: bench
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.1
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install llmbench (locked)
+        run: uv sync --locked --no-dev
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: results-*
+          path: downloaded
+          merge-multiple: true
+
+      - name: Compare runners
+        run: |
+          set -euo pipefail
+          uv run --no-sync llmbench compare downloaded -o comparison.md
+          cat comparison.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload comparison
+        uses: actions/upload-artifact@v7
+        with:
+          name: comparison
+          path: comparison.md
