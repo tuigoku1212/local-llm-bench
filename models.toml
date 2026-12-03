@@ -1,0 +1,255 @@
+# Models benchmarked by local-llm-bench.
+#
+# Every artefact is pinned here; nothing is guessed or resolved at run time.
+#
+#   ollama.tag           explicit quantisation tag. The short default tags are NOT used on purpose:
+#                        `llama3.2:1b` and `smollm2:1.7b` resolve to Q8_0, not Q4_K_M.
+#   ollama.model_digest  sha256 of the GGUF blob behind the tag (the "model" layer of the manifest
+#                        served by registry.ollama.ai). Checked after `llmbench fetch`.
+#   ollama.size          size of that blob in bytes.
+#   gguf.*               Hugging Face repo, commit, file name, sha256 (LFS oid) and size in bytes.
+#                        Downloaded from https://huggingface.co/<repo>/resolve/<revision>/<file>
+#                        and verified against sha256 before use.
+#   mlx.*                optional MLX-LM build for Apple Silicon (4-bit affine, NOT Q4_K_M).
+#   params_b             parameter count as reported by the Ollama registry config (`model_type`).
+#
+# Values read from registry.ollama.ai and huggingface.co/api on 2026-12-03.
+#
+# How the GGUF repo was chosen: both runtimes should load the same Q4_K_M tensor mix, so for each
+# model we took the Hugging Face file whose size matches Ollama's blob (differences of a few hundred
+# bytes are GGUF metadata). The one exception is gemma3-4b: the ggml-org file is 9.3 MB (0.37%)
+# smaller than Ollama's blob and no closer Q4_K_M file was found, so treat that row's comparison
+# as "same quantisation family" rather than "same file". The official Qwen GGUFs are 12-23% larger
+# than Ollama's (a different per-tensor type mix), so the bartowski conversions are used for Qwen
+# instead. SmolLM2 is the control: the Hugging Face file and the Ollama blob are byte-identical
+# (same sha256).
+
+schema = 1
+verified = "2026-12-03"
+
+[sets]
+ci = "Default GitHub Actions matrix: six models from 0.5B to 3.2B, sized for about an hour on a 4-vCPU runner"
+extended = "All nine models, adding the 3-4B class (roughly doubles the run time)"
+
+# --------------------------------------------------------------------------------------------
+[[models]]
+id = "qwen2.5-0.5b"
+name = "Qwen2.5 0.5B Instruct"
+params_b = 0.49
+quant = "Q4_K_M"
+license = "apache-2.0"
+sets = ["ci", "extended"]
+
+[models.ollama]
+tag = "qwen2.5:0.5b-instruct-q4_K_M"
+model_digest = "sha256:c5396e06af294bd101b30dce59131a76d2b773e76950acc870eda801d3ab0515"
+size = 397807936
+
+[models.gguf]
+repo = "bartowski/Qwen2.5-0.5B-Instruct-GGUF"
+revision = "41ba88dbac95fed2528c92514c131d73eb5a174b"
+file = "Qwen2.5-0.5B-Instruct-Q4_K_M.gguf"
+sha256 = "6eb923e7d26e9cea28811e1a8e852009b21242fb157b26149d3b188f3a8c8653"
+size = 397808192
+
+[models.mlx]
+repo = "mlx-community/Qwen2.5-0.5B-Instruct-4bit"
+revision = "a5339a4131f135d0fdc6a5c8b5bbed2753bbe0f3"
+
+# --------------------------------------------------------------------------------------------
+[[models]]
+id = "llama3.2-1b"
+name = "Llama 3.2 1B Instruct"
+params_b = 1.2
+quant = "Q4_K_M"
+license = "llama3.2"
+sets = ["ci", "extended"]
+
+[models.ollama]
+tag = "llama3.2:1b-instruct-q4_K_M"
+model_digest = "sha256:84fffd9ce0ecc7e0a36ec7a3c3aa21bb888213f8bf3db9408d5520a26412f06e"
+size = 807694144
+
+[models.gguf]
+repo = "bartowski/Llama-3.2-1B-Instruct-GGUF"
+revision = "067b946cf014b7c697f3654f621d577a3e3afd1c"
+file = "Llama-3.2-1B-Instruct-Q4_K_M.gguf"
+sha256 = "6f85a640a97cf2bf5b8e764087b1e83da0fdb51d7c9fab7d0fece9385611df83"
+size = 807694464
+
+[models.mlx]
+repo = "mlx-community/Llama-3.2-1B-Instruct-4bit"
+revision = "08231374eeacb049a0eade7922910865b8fce912"
+
+# --------------------------------------------------------------------------------------------
+[[models]]
+id = "gemma3-1b"
+name = "Gemma 3 1B IT"
+params_b = 1.0
+quant = "Q4_K_M"
+license = "gemma"
+sets = ["ci", "extended"]
+
+[models.ollama]
+tag = "gemma3:1b-it-q4_K_M"
+model_digest = "sha256:2f8c3d137f2496dcb4019e17a50f2974b89c1be1a742db3c80cc86f91cafeeef"
+size = 806058400
+
+[models.gguf]
+repo = "ggml-org/gemma-3-1b-it-GGUF"
+revision = "f9c28bcd85737ffc5aef028638d3341d49869c27"
+file = "gemma-3-1b-it-Q4_K_M.gguf"
+sha256 = "8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135"
+size = 806058240
+
+[models.mlx]
+repo = "mlx-community/gemma-3-1b-it-4bit"
+revision = "2d44e83dc9e80843d22fb941d3d699a0b1351aa6"
+
+# --------------------------------------------------------------------------------------------
+[[models]]
+id = "qwen2.5-1.5b"
+name = "Qwen2.5 1.5B Instruct"
+params_b = 1.5
+quant = "Q4_K_M"
+license = "apache-2.0"
+sets = ["ci", "extended"]
+
+[models.ollama]
+tag = "qwen2.5:1.5b-instruct-q4_K_M"
+model_digest = "sha256:183715c435899236895da3869489cc30ac241476b4971a20285b1a462818a5b4"
+size = 986048512
+
+[models.gguf]
+repo = "bartowski/Qwen2.5-1.5B-Instruct-GGUF"
+revision = "9eadc66189c7641e1ddd226b8267a9119b2ce2d4"
+file = "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf"
+sha256 = "1adf0b11065d8ad2e8123ea110d1ec956dab4ab038eab665614adba04b6c3370"
+size = 986048768
+
+[models.mlx]
+repo = "mlx-community/Qwen2.5-1.5B-Instruct-4bit"
+revision = "8b403126fc14f14cfc99bb4cfa72ecbc129ea677"
+
+# --------------------------------------------------------------------------------------------
+[[models]]
+id = "smollm2-1.7b"
+name = "SmolLM2 1.7B Instruct"
+params_b = 1.7
+quant = "Q4_K_M"
+license = "apache-2.0"
+sets = ["ci", "extended"]
+notes = "Control: the Hugging Face file and the Ollama blob are byte-identical. No 4-bit MLX build was found under mlx-community, so MLX skips it."
+
+[models.ollama]
+tag = "smollm2:1.7b-instruct-q4_K_M"
+model_digest = "sha256:decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33"
+size = 1055609536
+
+[models.gguf]
+repo = "HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF"
+revision = "2d4a76a30b4af41ecd395c35725ac11688d4cfe4"
+file = "smollm2-1.7b-instruct-q4_k_m.gguf"
+sha256 = "decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33"
+size = 1055609536
+
+# --------------------------------------------------------------------------------------------
+[[models]]
+id = "llama3.2-3b"
+name = "Llama 3.2 3B Instruct"
+params_b = 3.2
+quant = "Q4_K_M"
+license = "llama3.2"
+sets = ["ci", "extended"]
+
+[models.ollama]
+tag = "llama3.2:3b-instruct-q4_K_M"
+model_digest = "sha256:dde5aa3fc5ffc17176b5e8bdc82f587b24b2678c6c66101bf7da77af9f7ccdff"
+size = 2019377376
+
+[models.gguf]
+repo = "bartowski/Llama-3.2-3B-Instruct-GGUF"
+revision = "5ab33fa94d1d04e903623ae72c95d1696f09f9e8"
+file = "Llama-3.2-3B-Instruct-Q4_K_M.gguf"
+sha256 = "6c1a2b41161032677be168d354123594c0e6e67d2b9227c84f296ad037c728ff"
+size = 2019377696
+
+[models.mlx]
+repo = "mlx-community/Llama-3.2-3B-Instruct-4bit"
+revision = "7f0dc925e0d0afb0322d96f9255cfddf2ba5636e"
+
+# --------------------------------------------------------------------------------------------
+[[models]]
+id = "qwen2.5-3b"
+name = "Qwen2.5 3B Instruct"
+params_b = 3.1
+quant = "Q4_K_M"
+license = "qwen-research"
+sets = ["extended"]
+
+[models.ollama]
+tag = "qwen2.5:3b-instruct-q4_K_M"
+model_digest = "sha256:5ee4f07cdb9beadbbb293e85803c569b01bd37ed059d2715faa7bb405f31caa6"
+size = 1929903008
+
+[models.gguf]
+repo = "bartowski/Qwen2.5-3B-Instruct-GGUF"
+revision = "f302c64a2269a69fb27b2f9473b362f5bb8e78d8"
+file = "Qwen2.5-3B-Instruct-Q4_K_M.gguf"
+sha256 = "9c9f56a391a3abbd5b89d0245bf6106081bcc3173119d4229235dd9d23253f94"
+size = 1929903264
+
+[models.mlx]
+repo = "mlx-community/Qwen2.5-3B-Instruct-4bit"
+revision = "4f83f8f146fdf28b512a06562b671d7af4fab457"
+
+# --------------------------------------------------------------------------------------------
+[[models]]
+id = "phi4-mini"
+name = "Phi-4-mini Instruct"
+params_b = 3.8
+quant = "Q4_K_M"
+license = "mit"
+sets = ["extended"]
+
+[models.ollama]
+tag = "phi4-mini:3.8b-q4_K_M"
+model_digest = "sha256:3c168af1dea0a414299c7d9077e100ac763370e5a98b3c53801a958a47f0a5db"
+size = 2491874624
+
+[models.gguf]
+repo = "bartowski/microsoft_Phi-4-mini-instruct-GGUF"
+revision = "7ff82c2aaa4dde30121698a973765f39be5288c0"
+file = "microsoft_Phi-4-mini-instruct-Q4_K_M.gguf"
+sha256 = "01999f17c39cc3074afae5e9c539bc82d45f2dd7faa3917c66cbef76fce8c0c2"
+size = 2491874688
+
+[models.mlx]
+repo = "mlx-community/Phi-4-mini-instruct-4bit"
+revision = "ac1c269cb4222a4e136a3d09edad301056c1f36a"
+
+# --------------------------------------------------------------------------------------------
+[[models]]
+id = "gemma3-4b"
+name = "Gemma 3 4B IT"
+params_b = 3.9
+quant = "Q4_K_M"
+license = "gemma"
+sets = ["extended"]
+notes = "Ollama's tag also ships an 851 MB vision projector that its server loads; the text prompts never use it, but it counts toward Ollama's RSS. The ggml-org GGUF is the language model only, and 9.3 MB smaller than Ollama's language-model blob (not byte-for-byte the same tensor mix)."
+
+[models.ollama]
+tag = "gemma3:4b-it-q4_K_M"
+model_digest = "sha256:f06e91e18fc74295d0c781bf91622508c75655e2c18ed869d52447ffe1e667e1"
+size = 2499012288
+
+[models.gguf]
+repo = "ggml-org/gemma-3-4b-it-GGUF"
+revision = "d0976223747697cb51e056d85c532013931fe52e"
+file = "gemma-3-4b-it-Q4_K_M.gguf"
+sha256 = "882e8d2db44dc554fb0ea5077cb7e4bc49e7342a1f0da57901c0802ea21a0863"
+size = 2489757856
+
+[models.mlx]
+repo = "mlx-community/gemma-3-4b-it-4bit"
+revision = "93724907d4ed1745d2fe50baadf3b0b01a65abf2"
