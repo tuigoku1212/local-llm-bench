@@ -190,6 +190,9 @@ The workflow does the following:
 
 ## Run it on your Mac
 
+Nobody has run this path yet: every number above comes from the CI runners. If you run it, a pull request
+with your `results/mac-<chip>/` folder is welcome.
+
 ```sh
 brew install ollama llama.cpp uv
 make bench-mac                      # ci set, 5 reps; or: MODELS=qwen2.5-0.5b REPS=3 make bench-mac
