@@ -29,6 +29,11 @@ PANELS = (
 
 
 def render_chart(run: Run, cells: list[Cell], path: Path) -> Path | None:
+    # Only the normal short/long cells; a prompt-cache test run has none and gets no chart.
+    panel_prompts = {prompt for _metric, prompt, _title, _unit in PANELS}
+    cells = [c for c in cells if c.prompt in panel_prompts and c.prompt_cache == "default"]
+    if not cells:
+        return None
     try:
         import matplotlib
 

@@ -9,12 +9,31 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from llmbench.prompts import PROMPT_NAMES
+from llmbench.prompts import PREFIX_PROMPT_NAMES, PROMPT_CACHE_MODES, PROMPT_NAMES
 from llmbench.runtimes import DISPLAY, RUNTIME_NAMES
 from llmbench.stats import Summary, median, summarize
 
 MIB = 2**20
-PROMPT_TITLES = {"short": "Short prompt (~50 tokens)", "long": "Long prompt (~1,500 tokens)"}
+PROMPT_TITLES = {
+    "short": "Short prompt (~50 tokens)",
+    "long": "Long prompt (~1,500 tokens)",
+    "prefix-first": "Shared prefix, first request (~1,500-token prefix + ~60-token ending)",
+    "prefix-repeat": "Shared prefix, repeat (same prefix, new ending)",
+}
+PROMPT_ORDER = (*PROMPT_NAMES, *PREFIX_PROMPT_NAMES)
+# A first request of the prompt-cache test counts as a cold start if it reused no more than
+# this: BOS plus the opening words it can share with an older group (under 1% of the prompt).
+COLD_START_MAX_CACHED = 8
+
+
+def row_cache_mode(record: dict[str, Any]) -> str:
+    """``prompt_cache`` of a raw.jsonl row; rows written before the field existed are default."""
+    return str(record.get("prompt_cache") or "default")
+
+
+def runtime_label(runtime: str, prompt_cache: str = "default") -> str:
+    name = DISPLAY.get(runtime, runtime)
+    return name if prompt_cache == "default" else f"{name}, cache {prompt_cache}"
 
 
 @dataclass
@@ -78,6 +97,7 @@ class Cell:
     runtime: str
     model: str
     prompt: str
+    prompt_cache: str
     n: int
     n_errors: int
     n_short: int
@@ -105,19 +125,21 @@ def _median_or_none(values: Iterable[Any]) -> float | None:
 
 def summarize_cells(run: Run) -> list[Cell]:
     n_predict = run.settings.get("n_predict")
-    groups: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    groups: dict[tuple[str, str, str, str], list[dict[str, Any]]] = {}
     for r in run.records:
         if r.get("warmup"):
             continue
-        groups.setdefault((r["runtime"], r["model"], r["prompt"]), []).append(r)
+        key = (r["runtime"], r["model"], r["prompt"], row_cache_mode(r))
+        groups.setdefault(key, []).append(r)
 
-    def sort_key(key: tuple[str, str, str]) -> tuple[int, int, int]:
-        rt, model, prompt = key
+    def sort_key(key: tuple[str, str, str, str]) -> tuple[int, int, int, int]:
+        rt, model, prompt, mode = key
         order = run.model_order()
         return (
             order.index(model) if model in order else len(order),
             RUNTIME_NAMES.index(rt) if rt in RUNTIME_NAMES else len(RUNTIME_NAMES),
-            PROMPT_NAMES.index(prompt) if prompt in PROMPT_NAMES else len(PROMPT_NAMES),
+            PROMPT_ORDER.index(prompt) if prompt in PROMPT_ORDER else len(PROMPT_ORDER),
+            PROMPT_CACHE_MODES.index(mode) if mode in PROMPT_CACHE_MODES else 99,
         )
 
     cells = []
@@ -132,6 +154,7 @@ def summarize_cells(run: Run) -> list[Cell]:
                 runtime=key[0],
                 model=key[1],
                 prompt=key[2],
+                prompt_cache=key[3],
                 n=len(ok),
                 n_errors=len(rows) - len(ok),
                 n_short=len(short),
@@ -156,6 +179,7 @@ CSV_FIELDS = [
     "runtime",
     "model",
     "prompt",
+    "prompt_cache",
     "n",
     "n_errors",
     "n_short_outputs",
@@ -195,6 +219,7 @@ def write_summary_csv(run: Run, cells: list[Cell], path: Path) -> None:
                     "runtime": c.runtime,
                     "model": c.model,
                     "prompt": c.prompt,
+                    "prompt_cache": c.prompt_cache,
                     "n": c.n,
                     "n_errors": c.n_errors,
                     "n_short_outputs": c.n_short,
@@ -326,6 +351,113 @@ def _agreement_lines(run: Run) -> list[str]:
     return lines
 
 
+def _ratio_text(a: Summary | None, b: Summary | None) -> str:
+    if a is None or b is None or b.median <= 0:
+        return "-"
+    return f"{fmt_num(a.median / b.median)}x"
+
+
+def prompt_cache_section(cells: list[Cell]) -> list[str]:
+    """TTFT with the prompt cache off and on, side by side (prompt-cache test runs only)."""
+    index = {(c.runtime, c.model, c.prompt, c.prompt_cache): c for c in cells}
+    pairs = list(
+        dict.fromkeys((c.model, c.runtime) for c in cells if c.prompt in PREFIX_PROMPT_NAMES)
+    )
+    if not pairs:
+        return []
+    first, repeat = PREFIX_PROMPT_NAMES
+    rows = []
+    for model, rt in pairs:
+        cell = {
+            (p, m): index.get((rt, model, p, m)) for p in PREFIX_PROMPT_NAMES for m in ("off", "on")
+        }
+        ttft = {k: (c.ttft if c else None) for k, c in cell.items()}
+        tokens = next((c.prompt_tokens for c in cell.values() if c), None)
+        reused = cell[(repeat, "on")]
+        rows.append(
+            [
+                f"`{model}`",
+                DISPLAY.get(rt, rt),
+                fmt_num(tokens, 0),
+                fmt_summary(ttft[(first, "off")]),
+                fmt_summary(ttft[(first, "on")]),
+                fmt_summary(ttft[(repeat, "off")]),
+                fmt_summary(ttft[(repeat, "on")]),
+                _ratio_text(ttft[(repeat, "off")], ttft[(repeat, "on")]),
+                fmt_num(reused.cached_tokens if reused else None, 0),
+            ]
+        )
+    out = [
+        "",
+        "## Prompt cache off vs on: time to first token",
+        "",
+        "Each group sends a ~1,500-token prefix twice: a first request with a prefix no earlier "
+        "request used, then a repeat with the same prefix and a new ~60-token ending. TTFT in "
+        "seconds, **median [IQR]**. *off / on* is how many times longer the repeat took to start "
+        "with the cache off. Prompt tokens include the cached ones.",
+        "",
+        _md_table(
+            [
+                "Model",
+                "Runtime",
+                "Prompt tokens",
+                "First, off",
+                "First, on",
+                "Repeat, off",
+                "Repeat, on",
+                "Repeat off / on",
+                "Cached tokens, repeat on",
+            ],
+            rows,
+            "llrrrrrrr",
+        ),
+    ]
+    if any(rt == "ollama" for _m, rt in pairs):
+        out += [
+            "",
+            "Ollama has no prompt-cache switch: it always sends `cache_prompt: true` to its "
+            "llama-server, so its *off* columns stay empty.",
+        ]
+    return out
+
+
+def _prompt_cache_checks(run: Run) -> list[str]:
+    rows = [
+        r
+        for r in run.records
+        if not r.get("warmup") and not r.get("error") and r.get("prompt") in PREFIX_PROMPT_NAMES
+    ]
+    if not rows:
+        return []
+
+    def most_cached(rs: list[dict[str, Any]]) -> int:
+        return max((r.get("prompt_tokens_cached") or 0 for r in rs), default=0)
+
+    out = []
+    off = [r for r in rows if row_cache_mode(r) == "off"]
+    if off:
+        n = most_cached(off)
+        out.append(
+            "- **Prompt cache off:** no request reused a cached token."
+            if n == 0
+            else f"- **Prompt cache off:** a request still reused up to {n} cached tokens; "
+            "the switch did not fully disable reuse."
+        )
+    first = [r for r in rows if r.get("prompt") == PREFIX_PROMPT_NAMES[0]]
+    if first:
+        n = most_cached(first)
+        verdict = (
+            "so every group started cold."
+            if n <= COLD_START_MAX_CACHED
+            else "so some groups found part of their prefix cached; their 'first' TTFT is not "
+            "a cold start."
+        )
+        out.append(
+            f"- **Shared prefix, first requests:** reused at most {n} cached token(s), {verdict}"
+        )
+    return out
+
+
 def render_report(run: Run, cells: list[Cell], chart_name: str | None = None) -> str:
     st = run.settings
     out: list[str] = []
@@ -357,6 +489,13 @@ def render_report(run: Run, cells: list[Cell], chart_name: str | None = None) ->
             f"**Experiment:** llama-server also ran with `{' '.join(extra)}`; "
             "Ollama ran with its defaults."
         )
+    if st.get("prompt_cache_test"):
+        out.append("")
+        out.append(
+            "**Experiment:** prompt cache off vs on. Instead of the short and long prompts, each "
+            "repetition sends a long shared prefix twice per mode; llama-server gets "
+            "`cache_prompt: false` or `true` on both requests of a group."
+        )
     out.append("")
     out.append(
         "Each cell is **median [IQR]** over the measured repetitions. TTFT and end-to-end time "
@@ -364,45 +503,48 @@ def render_report(run: Run, cells: list[Cell], chart_name: str | None = None) ->
         "counters, except rows marked † (client timestamps). Peak RSS is the largest sample of "
         "the server process tree during that cell's requests."
     )
-    for prompt in PROMPT_NAMES:
+    out.extend(prompt_cache_section(cells))
+    # The prompt-cache column appears only when a run chose a mode, so normal reports keep
+    # their columns.
+    by_mode = any(c.prompt_cache != "default" for c in cells)
+    for prompt in PROMPT_ORDER:
         rows = []
         for c in cells:
             if c.prompt != prompt:
                 continue
             mark = " †" if c.metrics_source == "client" else ""
-            rows.append(
-                [
-                    f"`{c.model}`",
-                    DISPLAY.get(c.runtime, c.runtime) + mark,
-                    fmt_num(c.prompt_tokens, 0),
-                    fmt_summary(c.ttft),
-                    fmt_summary(c.prompt_tps),
-                    fmt_summary(c.decode_tps),
-                    fmt_summary(c.e2e),
-                    fmt_num(c.peak_rss_mib, 0),
-                ]
-            )
+            row = [
+                f"`{c.model}`",
+                DISPLAY.get(c.runtime, c.runtime) + mark,
+                fmt_num(c.prompt_tokens, 0),
+                fmt_summary(c.ttft),
+                fmt_summary(c.prompt_tps),
+                fmt_summary(c.decode_tps),
+                fmt_summary(c.e2e),
+                fmt_num(c.peak_rss_mib, 0),
+            ]
+            if by_mode:
+                row[2:3] = [c.prompt_cache, row[2], fmt_num(c.cached_tokens, 0)]
+            rows.append(row)
         if not rows:
             continue
+        header = [
+            "Model",
+            "Runtime",
+            "Prompt tokens",
+            "TTFT (s)",
+            "Prompt tok/s",
+            "Decode tok/s",
+            "End-to-end (s)",
+            "Peak RSS (MiB)",
+        ]
+        if by_mode:
+            header[2:3] = ["Prompt cache", "Prompt tokens", "Cached tokens"]
         out.append("")
         out.append(f"## {PROMPT_TITLES.get(prompt, prompt)}")
         out.append("")
-        out.append(
-            _md_table(
-                [
-                    "Model",
-                    "Runtime",
-                    "Prompt tokens",
-                    "TTFT (s)",
-                    "Prompt tok/s",
-                    "Decode tok/s",
-                    "End-to-end (s)",
-                    "Peak RSS (MiB)",
-                ],
-                rows,
-                "llrrrrrr",
-            )
-        )
+        n_left = 3 if by_mode else 2
+        out.append(_md_table(header, rows, "l" * n_left + "r" * (len(header) - n_left)))
     if chart_name:
         out.append("")
         out.append(f"![Decode speed and long-prompt TTFT per model and runtime]({chart_name})")
@@ -419,29 +561,32 @@ def render_report(run: Run, cells: list[Cell], chart_name: str | None = None) ->
             "is not comparable for these cells:"
         )
         out.extend(
-            f"  - `{c.model}` / {DISPLAY.get(c.runtime, c.runtime)} / {c.prompt}: "
+            f"  - `{c.model}` / {runtime_label(c.runtime, c.prompt_cache)} / {c.prompt}: "
             f"{c.n_short} of {c.n} runs, shortest {c.min_gen_tokens} tokens"
             for c in short
         )
     elif cells:
         out.append(f"- **Output length:** every measured run generated {n_predict} tokens.")
-    cached = [c for c in cells if (c.cached_tokens or 0) > 1]
+    # Normal cells only: the prompt-cache test reuses its prefix on purpose (checked below).
+    default_cells = [c for c in cells if c.prompt_cache == "default"]
+    cached = [c for c in default_cells if (c.cached_tokens or 0) > 1]
     if cached:
         out.append("- **Prompt cache:** reused more than the BOS token in:")
         out.extend(
-            f"  - `{c.model}` / {DISPLAY.get(c.runtime, c.runtime)} / {c.prompt}: "
+            f"  - `{c.model}` / {runtime_label(c.runtime, c.prompt_cache)} / {c.prompt}: "
             f"median {c.cached_tokens:.0f} cached tokens (subtracted before tok/s)"
             for c in cached
         )
-    elif cells:
+    elif default_cells:
         out.append("- **Prompt cache:** no cell reused more than one cached prompt token.")
+    out.extend(_prompt_cache_checks(run))
     errors = [c for c in cells if c.n_errors]
     failed = [p for p in run.meta.get("pairs", []) if p.get("status") == "failed"]
     skipped = [p for p in run.meta.get("pairs", []) if p.get("status") == "skipped"]
     if errors or failed:
         out.append("- **Errors:**")
         out.extend(
-            f"  - `{c.model}` / {DISPLAY.get(c.runtime, c.runtime)} / {c.prompt}: "
+            f"  - `{c.model}` / {runtime_label(c.runtime, c.prompt_cache)} / {c.prompt}: "
             f"{c.n_errors} failed request(s)"
             for c in errors
         )

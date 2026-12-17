@@ -5,14 +5,16 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from llmbench.prompts import PROMPT_NAMES
+from llmbench.prompts import PROMPT_CACHE_MODES
 from llmbench.report import (
+    PROMPT_ORDER,
     PROMPT_TITLES,
     Cell,
     Run,
     _md_table,
     fmt_num,
     load_run,
+    runtime_label,
     runtime_versions,
     summarize_cells,
 )
@@ -52,13 +54,17 @@ def column_names(runs: list[Run]) -> list[str]:
 
 def render_comparison(runs: list[Run]) -> str:
     cols = column_names(runs)
-    cells = [{(c.runtime, c.model, c.prompt): c for c in summarize_cells(r)} for r in runs]
+    cells = [
+        {(c.runtime, c.model, c.prompt, c.prompt_cache): c for c in summarize_cells(r)}
+        for r in runs
+    ]
     out = ["# Comparison", ""]
     rows = []
     for name, run in zip(cols, runs, strict=True):
         s = run.meta.get("system", {})
         st = run.settings
         v = runtime_versions(run)
+        test = ", prompt-cache test" if st.get("prompt_cache_test") else ""
         rows.append(
             [
                 name,
@@ -66,7 +72,7 @@ def render_comparison(runs: list[Run]) -> str:
                 f"{s.get('cpu_logical', '?')} / {s.get('cpu_physical', '?')}",
                 f"{s.get('os', '?')} {s.get('machine', '')}".strip(),
                 "; ".join(f"{DISPLAY.get(k, k)}: {val}" for k, val in v.items()),
-                f"{st.get('reps')} reps, {st.get('threads')} threads",
+                f"{st.get('reps')} reps, {st.get('threads')} threads{test}",
                 run.meta.get("started_at", "?"),
             ]
         )
@@ -88,16 +94,19 @@ def render_comparison(runs: list[Run]) -> str:
         for m in r.model_order():
             if m not in model_order:
                 model_order.append(m)
+    # A row is a runtime x model x prompt-cache mode; the mode shows only when a run chose one
+    # (the prompt-cache test), e.g. "llama.cpp, cache off" next to "llama.cpp, cache on".
     keys = sorted(
-        {(rt, m) for table in cells for (rt, m, _p) in table},
+        {(rt, m, mode) for table in cells for (rt, m, _p, mode) in table},
         key=lambda k: (
             model_order.index(k[1]) if k[1] in model_order else len(model_order),
             RUNTIME_NAMES.index(k[0]) if k[0] in RUNTIME_NAMES else len(RUNTIME_NAMES),
+            PROMPT_CACHE_MODES.index(k[2]) if k[2] in PROMPT_CACHE_MODES else 99,
         ),
     )
     ratio = len(runs) == 2
-    for prompt in PROMPT_NAMES:
-        if not any(p == prompt for table in cells for (_r, _m, p) in table):
+    for prompt in PROMPT_ORDER:
+        if not any(p == prompt for table in cells for (_r, _m, p, _c) in table):
             continue
         out.append("")
         out.append(f"## {PROMPT_TITLES.get(prompt, prompt)}")
@@ -106,14 +115,14 @@ def render_comparison(runs: list[Run]) -> str:
             if ratio:
                 header.append(f"{cols[1]} / {cols[0]}")
             body = []
-            for rt, model in keys:
+            for rt, model, mode in keys:
                 vals = []
                 for table in cells:
-                    c = table.get((rt, model, prompt))
+                    c = table.get((rt, model, prompt, mode))
                     vals.append(get(c) if c else None)
                 if all(v is None for v in vals):
                     continue
-                row = [f"`{model}`", DISPLAY.get(rt, rt), *(fmt_num(v) for v in vals)]
+                row = [f"`{model}`", runtime_label(rt, mode), *(fmt_num(v) for v in vals)]
                 if ratio:
                     a, b = vals
                     row.append(f"{b / a:.2f}x" if a and b is not None else "-")

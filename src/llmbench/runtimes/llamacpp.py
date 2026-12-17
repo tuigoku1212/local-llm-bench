@@ -14,6 +14,20 @@ Field names verified against ggml-org/llama.cpp at tag b12948 (commit 18264f8):
   ``:`` comment lines as SSE pings; errors arrive as ``data: {"error": {...}}``.
 
 The output length is forced with ``n_predict`` + ``ignore_eos: true``.
+
+Prompt cache (used by ``--prompt-cache-test``; same tag, checked 2026-12-17):
+
+* ``tools/server/README.md``: ``cache_prompt`` "Re-use KV cache from a previous request if
+  possible", default ``true``. Server flags ``--cache-reuse`` (KV shifting of chunks, default 0)
+  and ``--cache-ram`` (earlier prompts kept in RAM, default 8192 MiB, 0 disables) are left at
+  their defaults; ``--llamacpp-args`` can change them.
+* ``tools/server/server-context.cpp`` (slot start): with ``cache_prompt`` the slot reuses
+  ``get_common_prefix`` of its cached tokens and the new prompt (minus one token on a full match,
+  so logits are computed); without it ``n_past = 0`` and the whole prompt is processed again.
+  ``timings.cache_n`` reports the reused tokens either way.
+
+Normal runs do not send ``cache_prompt`` (the default applies; nonces keep reuse to BOS). The
+prompt-cache test sends it explicitly, ``false`` or ``true``, on every request.
 """
 
 from __future__ import annotations
@@ -124,6 +138,7 @@ def sha256_file(path: Path, chunk: int = 8 << 20) -> str:
 class LlamaCppRuntime(Runtime):
     name = "llamacpp"
     display = "llama.cpp"
+    prompt_cache_modes = ("off", "on")  # per-request `cache_prompt`
 
     def __init__(self, binary: str = "llama-server", gguf_dir: Path | str = "models/gguf") -> None:
         self.binary = binary
@@ -180,9 +195,13 @@ class LlamaCppRuntime(Runtime):
         )
 
     def request(
-        self, model: ModelSpec, prompt_text: str, settings: BenchSettings
+        self,
+        model: ModelSpec,
+        prompt_text: str,
+        settings: BenchSettings,
+        prompt_cache: str = "default",
     ) -> tuple[str, dict[str, Any]]:
-        return "/completion", {
+        body: dict[str, Any] = {
             "prompt": prompt_text,
             "n_predict": settings.n_predict,
             "ignore_eos": True,
@@ -190,6 +209,11 @@ class LlamaCppRuntime(Runtime):
             "seed": settings.seed,
             "stream": True,
         }
+        if prompt_cache in self.prompt_cache_modes:
+            body["cache_prompt"] = prompt_cache == "on"
+        elif prompt_cache != "default":
+            raise ValueError(f"llama-server: unknown prompt_cache mode {prompt_cache!r}")
+        return "/completion", body
 
     def parser(self) -> StreamParser:
         return LlamaCppParser()

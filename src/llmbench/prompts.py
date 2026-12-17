@@ -10,6 +10,10 @@ so repeating an identical prompt would measure the cache, not prompt processing.
 therefore starts with a different word whose first letter differs from the previous request's,
 which makes the first token after BOS differ and limits any reusable prefix to the BOS token.
 Cached tokens are still read back from each server and subtracted before computing prompt tok/s.
+
+The prompt-cache test (``llmbench run --prompt-cache-test``) does the opposite on purpose: it sends
+the long prompt as a shared prefix twice in a row, so the cache has something to reuse (see
+``with_shared_prefix``).
 """
 
 from __future__ import annotations
@@ -19,6 +23,11 @@ from dataclasses import dataclass
 from importlib import resources
 
 PROMPT_NAMES = ("short", "long")
+# Requests of the prompt-cache test: the first one with a new prefix, then the same prefix again.
+PREFIX_PROMPT_NAMES = ("prefix-first", "prefix-repeat")
+# What a raw.jsonl row records as ``prompt_cache``. "default": the client did not choose (every
+# row of a normal run); "off"/"on": the prompt-cache test chose for that request.
+PROMPT_CACHE_MODES = ("default", "off", "on")
 
 # 26 words with distinct first letters; consecutive requests never share a first token.
 NONCE_WORDS = (
@@ -61,3 +70,19 @@ def with_nonce(text: str, counter: int) -> tuple[str, str]:
     """Return ``(prompt_with_nonce, nonce_word)`` for the ``counter``-th request on a server."""
     word = nonce_for(counter)
     return f"{word} copy.\n\n{text}", word
+
+
+def with_shared_prefix(
+    prefix: str, ending: str, group: int, first_counter: int, counter: int
+) -> tuple[str, str]:
+    """Return ``(prompt, nonce_word)`` for one request of the prompt-cache test.
+
+    The two requests of a group share everything before the ending: an opening line used by no
+    other group (its first word changes from group to group and its number is the group's), then
+    ``prefix``. The ending is ``with_nonce(ending, counter)``, so the repeat diverges from the
+    first request right after the shared prefix, like a new question after the same system prompt
+    and documents. ``first_counter`` is the counter of the group's first request.
+    """
+    head = f"{nonce_for(first_counter)} copy {group + 1}.\n\n"
+    tail, word = with_nonce(ending, counter)
+    return f"{head}{prefix.rstrip()}\n\n{tail}", word

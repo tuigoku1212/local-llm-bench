@@ -338,6 +338,9 @@ def run_capture(argv: list[str], timeout: float = 30.0, env: dict[str, str] | No
 class Runtime(ABC):
     name: ClassVar[str]
     display: ClassVar[str]
+    prompt_cache_modes: ClassVar[tuple[str, ...]] = ()
+    """Modes the prompt-cache test measures: ``("off", "on")`` if each request can switch the
+    prompt cache, ``("on",)`` if it is always on, empty if neither is known (the test skips it)."""
 
     @abstractmethod
     def unsupported_reason(self, model: ModelSpec) -> str | None:
@@ -358,9 +361,17 @@ class Runtime(ABC):
 
     @abstractmethod
     def request(
-        self, model: ModelSpec, prompt_text: str, settings: BenchSettings
+        self,
+        model: ModelSpec,
+        prompt_text: str,
+        settings: BenchSettings,
+        prompt_cache: str = "default",
     ) -> tuple[str, dict[str, Any]]:
-        """Return ``(path, json_body)`` for one streamed generation request."""
+        """Return ``(path, json_body)`` for one streamed generation request.
+
+        ``prompt_cache`` is ``"default"`` (leave the server's choice alone) or one of
+        ``prompt_cache_modes``; runtimes without a switch ignore it.
+        """
 
     @abstractmethod
     def parser(self) -> StreamParser: ...

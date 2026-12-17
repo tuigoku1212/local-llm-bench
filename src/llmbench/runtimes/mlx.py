@@ -163,8 +163,14 @@ class MlxRuntime(Runtime):
         )
 
     def request(
-        self, model: ModelSpec, prompt_text: str, settings: BenchSettings
+        self,
+        model: ModelSpec,
+        prompt_text: str,
+        settings: BenchSettings,
+        prompt_cache: str = "default",
     ) -> tuple[str, dict[str, Any]]:
+        # No prompt-cache switch is verified here, so `prompt_cache_modes` stays empty and the
+        # prompt-cache test skips MLX-LM; `prompt_cache` is ignored.
         return "/v1/completions", {
             "prompt": prompt_text,
             "max_tokens": settings.n_predict,

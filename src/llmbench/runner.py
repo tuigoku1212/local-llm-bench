@@ -12,6 +12,12 @@ Per (runtime, model) pair:
 
 Runtime order alternates between models so slow drift on a shared runner (noisy neighbours,
 thermal state) does not systematically favour the runtime that always goes first.
+
+With ``prompt_cache_test`` step 4 changes. Each repetition sends, once per prompt-cache mode the
+runtime has (llama-server: off and on, in alternating order; Ollama: on only), a group of two
+requests: ``prefix-first`` (a prefix no earlier request used: the long prompt plus a short
+ending) and ``prefix-repeat`` (the same prefix, a new ending). Every row records its mode in
+``prompt_cache``; rows of a normal run record ``"default"``.
 """
 
 from __future__ import annotations
@@ -32,7 +38,7 @@ import psutil
 
 from llmbench import __version__
 from llmbench.config import ModelSpec
-from llmbench.prompts import Prompt, with_nonce
+from llmbench.prompts import PREFIX_PROMPT_NAMES, Prompt, with_nonce, with_shared_prefix
 from llmbench.rss import RssSampler, tree_breakdown
 from llmbench.runtimes.base import (
     ManagedServer,
@@ -71,6 +77,34 @@ def runtime_order(runtimes: list[Runtime], index: int, order: str) -> list[Runti
     if order == "alternate" and index % 2 == 1:
         return list(reversed(runtimes))
     return list(runtimes)
+
+
+@dataclass(frozen=True)
+class Planned:
+    """One measured request: repetition, prompt name and prompt-cache mode."""
+
+    rep: int
+    prompt: str
+    prompt_cache: str = "default"
+
+
+def measured_plan(
+    settings: BenchSettings, prompt_names: list[str], cache_modes: tuple[str, ...]
+) -> list[Planned]:
+    """The measured requests for one (runtime, model) pair, in the order they are sent.
+
+    Normally every prompt once per repetition (short, long, short, long, ...). In the
+    prompt-cache test, one ``prefix-first`` + ``prefix-repeat`` group per mode per repetition;
+    the mode that goes first alternates between repetitions, like runtimes between models.
+    """
+    if not settings.prompt_cache_test:
+        return [Planned(rep, name) for rep in range(settings.reps) for name in prompt_names]
+    plan: list[Planned] = []
+    for rep in range(settings.reps):
+        modes = cache_modes if rep % 2 == 0 else tuple(reversed(cache_modes))
+        for mode in modes:
+            plan.extend(Planned(rep, name, mode) for name in PREFIX_PROMPT_NAMES)
+    return plan
 
 
 def write_json_atomic(path: Path, data: Any) -> None:
@@ -152,9 +186,34 @@ class BenchRun:
     def _save(self) -> None:
         write_json_atomic(self.run_json, self.meta)
 
+    def _prompt(self, name: str) -> Prompt:
+        for p in self.prompts:
+            if p.name == name:
+                return p
+        raise ValueError(f"prompt {name!r} is not loaded")
+
+    def _plan(self, rt: Runtime) -> list[Planned]:
+        names = [p.name for p in self.prompts]
+        return measured_plan(self.settings, names, rt.prompt_cache_modes)
+
+    def _skip_reason(self, rt: Runtime, model: ModelSpec) -> str | None:
+        reason = rt.unsupported_reason(model)
+        if reason is None and self.settings.prompt_cache_test and not rt.prompt_cache_modes:
+            reason = "prompt-cache test: no known prompt-cache switch"
+        return reason
+
+    def _prompt_text(self, name: str, seq: int, group: int, first_seq: int) -> tuple[str, str]:
+        if name in PREFIX_PROMPT_NAMES:
+            long, short = self._prompt("long").text, self._prompt("short").text
+            return with_shared_prefix(long, short, group, first_seq, seq)
+        return with_nonce(self._prompt(name).text, seq)
+
     # ----------------------------------------------------------------------------------------
     def execute(self) -> int:
         self.settings.validate()
+        if self.settings.prompt_cache_test:
+            for name in ("long", "short"):
+                self._prompt(name)  # the shared prefix needs both; fail before any server starts
         self.out_dir.mkdir(parents=True, exist_ok=True)
         available: dict[str, dict[str, Any]] = {}
         usable: list[Runtime] = []
@@ -168,12 +227,23 @@ class BenchRun:
         self._init_meta(available)
         self._save()
 
-        per_pair = self.settings.warmup + self.settings.reps * len(self.prompts)
-        n_pairs = sum(1 for m in self.models for rt in usable if not rt.unsupported_reason(m))
-        progress = Progress(total=max(per_pair * n_pairs, 1), log=self.log)
+        per_pair = [
+            self.settings.warmup + len(self._plan(rt))
+            for m in self.models
+            for rt in usable
+            if not self._skip_reason(rt, m)
+        ]
+        n_pairs = len(per_pair)
+        progress = Progress(total=max(sum(per_pair), 1), log=self.log)
+        each = (
+            f"{per_pair[0]} requests each"
+            if len(set(per_pair)) == 1
+            else f"{sum(per_pair)} requests"
+        )
+        test = ", prompt-cache test" if self.settings.prompt_cache_test else ""
         self.log(
             f"Writing to {self.out_dir} ({n_pairs} runtime x model pairs, "
-            f"{per_pair} requests each, threads={self.settings.threads})"
+            f"{each}, threads={self.settings.threads}{test})"
         )
 
         for rt in self.runtimes:
@@ -229,7 +299,7 @@ class BenchRun:
             "status": "ok",
             "started_at": iso(utc_now()),
         }
-        reason = rt.unsupported_reason(model)
+        reason = self._skip_reason(rt, model)
         if reason:
             pair.update(status="skipped", reason=reason)
             self.log(f"- {rt.display} / {model.id}: skipped ({reason})")
@@ -248,6 +318,7 @@ class BenchRun:
 
             seq = 0
             for w in range(self.settings.warmup):
+                text, nonce = with_nonce(self.prompts[0].text, seq)
                 self._request(
                     rt,
                     model,
@@ -256,7 +327,9 @@ class BenchRun:
                     sampler,
                     raw,
                     progress,
-                    self.prompts[0],
+                    self.prompts[0].name,
+                    text,
+                    nonce,
                     rep=w,
                     warmup=True,
                     seq=seq,
@@ -266,24 +339,30 @@ class BenchRun:
             pair["idle_rss_bytes"] = sampler.sample_once()
             pair["idle_rss_breakdown"] = tree_breakdown(server.process)
 
-            for rep in range(self.settings.reps):
-                for prompt in self.prompts:
-                    rec = self._request(
-                        rt,
-                        model,
-                        server,
-                        client,
-                        sampler,
-                        raw,
-                        progress,
-                        prompt,
-                        rep=rep,
-                        warmup=False,
-                        seq=seq,
-                    )
-                    seq += 1
-                    if rec["error"] and not server.alive():
-                        raise ServerError(f"server exited during a request: {rec['error']}")
+            group, first_seq = -1, seq
+            for item in self._plan(rt):
+                if item.prompt == PREFIX_PROMPT_NAMES[0]:
+                    group, first_seq = group + 1, seq
+                text, nonce = self._prompt_text(item.prompt, seq, group, first_seq)
+                rec = self._request(
+                    rt,
+                    model,
+                    server,
+                    client,
+                    sampler,
+                    raw,
+                    progress,
+                    item.prompt,
+                    text,
+                    nonce,
+                    rep=item.rep,
+                    warmup=False,
+                    seq=seq,
+                    prompt_cache=item.prompt_cache,
+                )
+                seq += 1
+                if rec["error"] and not server.alive():
+                    raise ServerError(f"server exited during a request: {rec['error']}")
             pair["overall_peak_rss_bytes"] = sampler.overall_peak_bytes
         except (
             ServerError,
@@ -314,20 +393,23 @@ class BenchRun:
         sampler: RssSampler,
         raw: IO[str],
         progress: Progress,
-        prompt: Prompt,
+        prompt_name: str,
+        text: str,
+        nonce: str,
         *,
         rep: int,
         warmup: bool,
         seq: int,
+        prompt_cache: str = "default",
     ) -> dict[str, Any]:
-        text, nonce = with_nonce(prompt.text, seq)
-        path, body = rt.request(model, text, self.settings)
+        path, body = rt.request(model, text, self.settings, prompt_cache)
         parser = rt.parser()
         record: dict[str, Any] = {
             "schema": RAW_SCHEMA,
             "runtime": rt.name,
             "model": model.id,
-            "prompt": prompt.name,
+            "prompt": prompt_name,
+            "prompt_cache": prompt_cache,
             "rep": rep,
             "warmup": warmup,
             "seq": seq,
@@ -370,7 +452,10 @@ class BenchRun:
                 f"gen {record.get('gen_tokens')}  "
                 f"rss {_fmt(rss / 2**20 if rss else None, ' MiB', 0)}"
             )
-        progress.tick(f"{rt.name:<8} {model.id:<14} {prompt.name:<5} {tag:<7} {summary}")
+            if prompt_cache != "default":
+                summary += f"  cached {record.get('prompt_tokens_cached')}"
+        name = prompt_name if prompt_cache == "default" else f"{prompt_name} cache {prompt_cache}"
+        progress.tick(f"{rt.name:<8} {model.id:<14} {name:<5} {tag:<7} {summary}")
         return record
 
 

@@ -64,8 +64,9 @@ What the numbers say:
    limited by memory bandwidth, while prompt processing is compute-bound, and the x64 CPU has AVX-512 with VNNI
    (its flags are in `run.json`).
 
-**Not measured yet:** Apple Silicon (Metal and MLX-LM), the `extended` set (3–4B models), GPU, and more than one
-request at a time. To fill the first gap, run `make bench-mac` on a Mac.
+**Not measured yet:** Apple Silicon (Metal and MLX-LM), the `extended` set (3–4B models), GPU, more than one
+request at a time, and what the [prompt cache](#prompt-cache-experiment) saves. To fill the first gap, run
+`make bench-mac` on a Mac.
 
 <!-- RESULTS:END -->
 
@@ -123,7 +124,7 @@ The short Ollama tags are avoided on purpose: `llama3.2:1b` and `smollm2:1.7b` r
 1. **A fresh server for every (runtime, model) pair.** It runs on a random local port and is stopped afterwards, so no state carries over. The runtime that goes first alternates from model to model.
 2. **One warm-up request, discarded.** It is the short prompt; model loading happens here.
 3. **N measured repetitions** (default 5), interleaving the short and long prompts. Each request is *raw* text completion: no chat template, temperature 0, fixed seed, at most 128 new tokens.
-4. **A nonce word starts every prompt**, with a different first letter each time (`Amber copy.`, `Birch copy.`, …). Both servers keep a prompt cache, and Ollama always enables it. The nonce stops a repeat from reusing the previous prompt. The few tokens that are still reused (typically just BOS) are counted and subtracted.
+4. **A nonce word starts every prompt**, with a different first letter each time (`Amber copy.`, `Birch copy.`, …). Both servers keep a prompt cache, and Ollama always enables it. The nonce stops a repeat from reusing the previous prompt. The few tokens that are still reused (typically just BOS) are counted and subtracted. The [prompt cache experiment](#prompt-cache-experiment) measures that reuse on purpose.
 5. **Writes as it goes:** everything goes to `raw.jsonl` and `run.json`. A crash mid-run therefore leaves usable data, and `llmbench report` rebuilds the tables from it.
 
 **Same settings on both sides:**
@@ -169,7 +170,8 @@ Go to **Actions → bench → Run workflow** and set:
 
 - `models`: `ci` by default; also `extended`, `all`, or comma-separated ids;
 - `reps`: 5 by default;
-- `runtimes`.
+- `runtimes`;
+- `prompt_cache_test`: off by default; see [Prompt cache experiment](#prompt-cache-experiment).
 
 The workflow does the following:
 
@@ -237,6 +239,26 @@ Each run folder contains:
 | `chart.png` | decode speed (short prompt) and TTFT (long prompt), median with IQR whiskers |
 | `logs/` | each server's own log |
 
+## Prompt cache experiment
+
+Agents send the same long prefix (system prompt, tool definitions, retrieved documents) again with every turn. Whether the server reuses it decides the time to first token they see. The normal run hides this on purpose (point 4 of [How a run goes](#how-a-run-goes)); `--prompt-cache-test` measures it instead.
+
+- **What is sent.** The short and long prompts are replaced by groups of two requests. The *first* request has a ~1,500-token prefix that no earlier request used: an opening line unique to the group, then the long prompt. The short prompt follows as a ~60-token ending. The *repeat* sends the same prefix with a new ending.
+- **The switch.** llama-server's per-request `cache_prompt` (default `true`). At b12948, `false` makes the slot process the whole prompt again, and `timings.cache_n` reports what was reused. Each repetition runs one group with `cache_prompt: false` and one with `true`, and which goes first alternates. Server flags keep their defaults: the RAM prompt cache (`--cache-ram`, 8192 MiB) is on and `--cache-reuse` is off. `--llamacpp-args` can change either.
+- **Ollama has no equivalent switch.** It always sends `cache_prompt: true` to its `llama-server`, and `/api/generate` has no option that changes it. Ollama is measured "on" only, and its "off" columns stay empty. MLX-LM is skipped, because no switch has been verified for it.
+- **Recorded:**
+  - every `raw.jsonl` row and `summary.csv` line has `prompt_cache`: `off` or `on` here, `default` in normal runs, where the client leaves the choice to the server;
+  - `report.md` shows time to first token for first and repeat requests, cache off and on, side by side, with the cached-token counts and a check that "off" reused nothing;
+  - `llmbench compare` labels the rows "llama.cpp, cache off" and "llama.cpp, cache on".
+
+Run it from **Actions → bench → Run workflow** with `prompt_cache_test` ticked (and `runtimes: llamacpp` for `llama-server` alone), or locally:
+
+```sh
+uv run llmbench run --select qwen2.5-1.5b,llama3.2-3b --reps 3 --prompt-cache-test
+```
+
+Each repetition of a `llama-server` pair processes the long prefix three times instead of once, so choose a few models or fewer repetitions to stay inside the 90-minute benchmark step. This experiment has not been run on real servers yet.
+
 ## Development
 
 ```sh
@@ -249,9 +271,10 @@ The tests are offline and run in a few seconds. They cover:
 - the median/IQR arithmetic;
 - the RSS sampler with fake processes;
 - report and comparison rendering;
-- `models.toml` validation.
+- `models.toml` validation;
+- the prompt cache experiment: request bodies, the shared-prefix prompts, the `prompt_cache` field and the off/on table.
 
-An end-to-end test drives the real runner, server management and report against a fake `ollama` and a fake `llama-server` running as real subprocesses. CI repeats all of this on Python 3.11, 3.12 and 3.13.
+An end-to-end test drives the real runner, server management and report against a fake `ollama` and a fake `llama-server` running as real subprocesses. The fakes keep their previous prompt and report the reused prefix, honouring `cache_prompt` the way `llama-server` does. CI repeats all of this on Python 3.11, 3.12 and 3.13.
 
 To add a model, add an entry to `models.toml` with the explicit Q4_K_M tag and a GGUF pinned to a commit. The tests check that the GGUF's size tracks Ollama's blob.
 

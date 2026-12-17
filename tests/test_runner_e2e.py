@@ -6,21 +6,26 @@ as a real subprocess through tiny wrapper scripts, exactly as the real binaries 
 
 from __future__ import annotations
 
+import csv
+import dataclasses
 import hashlib
 import itertools
 import json
 import stat
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
+import httpx
 import psutil
 import pytest
 
-from llmbench.config import GgufSpec, ModelSpec, OllamaSpec
+from llmbench.config import GgufSpec, MlxSpec, ModelSpec, OllamaSpec
 from llmbench.prompts import load_prompts
 from llmbench.report import write_report
-from llmbench.runner import BenchRun, make_run_dir, runtime_order, slugify
-from llmbench.runtimes import LlamaCppRuntime, OllamaRuntime
+from llmbench.rss import RssSampler
+from llmbench.runner import BenchRun, Progress, make_run_dir, runtime_order, slugify
+from llmbench.runtimes import LlamaCppRuntime, MlxRuntime, OllamaRuntime
 from llmbench.settings import BenchSettings
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX process groups")
@@ -145,6 +150,145 @@ def test_full_run_with_fake_servers(setup):
     assert "Errors:** none" in md
 
 
+def test_prompt_cache_test_with_fake_servers(setup):
+    tmp_path, runtimes, models, settings = setup
+    settings = dataclasses.replace(settings, prompt_cache_test=True)
+    out = tmp_path / "cache-test"
+    run = BenchRun(
+        out_dir=out,
+        label="cache",
+        settings=settings,
+        prompts=load_prompts(),
+        models=models[:1],
+        runtimes=runtimes,
+        log=lambda _msg: None,
+    )
+    assert run.execute() == 0
+
+    records = [json.loads(line) for line in (out / "raw.jsonl").read_text().splitlines()]
+    assert all(r["error"] is None for r in records), [r["error"] for r in records if r["error"]]
+    warmups = [r for r in records if r["warmup"]]
+    assert {(r["prompt"], r["prompt_cache"]) for r in warmups} == {("short", "default")}
+    lc = [(r["rep"], r["prompt"], r["prompt_cache"]) for r in records if r["runtime"] == "llamacpp"]
+    assert lc[1:] == [
+        (0, "prefix-first", "off"),
+        (0, "prefix-repeat", "off"),
+        (0, "prefix-first", "on"),
+        (0, "prefix-repeat", "on"),
+        (1, "prefix-first", "on"),
+        (1, "prefix-repeat", "on"),
+        (1, "prefix-first", "off"),
+        (1, "prefix-repeat", "off"),
+    ]
+    ol = [r for r in records if r["runtime"] == "ollama" and not r["warmup"]]
+    assert [(r["prompt"], r["prompt_cache"]) for r in ol] == [
+        ("prefix-first", "on"),
+        ("prefix-repeat", "on"),
+    ] * 2  # no switch: one mode only
+
+    measured = [r for r in records if not r["warmup"]]
+    by = {(r["runtime"], r["prompt"], r["prompt_cache"], r["rep"]): r for r in measured}
+    for r in measured:
+        assert r["prompt_tokens"] > 1000  # the long prompt is the shared prefix
+        if r["prompt_cache"] == "off":
+            assert r["prompt_tokens_cached"] == 0
+        elif r["prompt"] == "prefix-first":
+            # BOS only, even right after a group with the same long prompt: a cold prefix.
+            assert r["prompt_tokens_cached"] == 1
+        else:
+            # The repeat reuses the prefix and evaluates only its new ending.
+            assert r["prompt_tokens_cached"] > 0.9 * r["prompt_tokens"]
+            first = by[(r["runtime"], "prefix-first", "on", r["rep"])]
+            assert r["prompt_tokens"] == first["prompt_tokens"]
+
+    meta = json.loads((out / "run.json").read_text())
+    assert meta["settings"]["prompt_cache_test"] is True
+    assert fake_children() == []
+
+    paths = write_report(out)
+    assert "chart" not in paths  # the chart shows the short/long prompts only
+    md = paths["report"].read_text()
+    assert "**Experiment:** prompt cache off vs on." in md
+    assert "## Prompt cache off vs on: time to first token" in md
+    assert "## Shared prefix, repeat (same prefix, new ending)" in md
+    assert "Ollama has no prompt-cache switch" in md
+    assert "- **Prompt cache off:** no request reused a cached token." in md
+    assert "- **Shared prefix, first requests:** reused at most" in md
+    assert "## Short prompt" not in md
+    with paths["summary"].open() as fh:
+        rows = list(csv.DictReader(fh))
+    assert {(r["runtime"], r["prompt"], r["prompt_cache"]) for r in rows} == {
+        ("llamacpp", "prefix-first", "off"),
+        ("llamacpp", "prefix-repeat", "off"),
+        ("llamacpp", "prefix-first", "on"),
+        ("llamacpp", "prefix-repeat", "on"),
+        ("ollama", "prefix-first", "on"),
+        ("ollama", "prefix-repeat", "on"),
+    }
+
+
+def test_prompt_cache_test_skips_runtimes_without_a_switch(tmp_path):
+    run = BenchRun(
+        out_dir=tmp_path,
+        label="t",
+        settings=BenchSettings(threads=1, prompt_cache_test=True),
+        prompts=load_prompts(),
+        models=[],
+        runtimes=[],
+    )
+    model = fake_model(tmp_path / "gguf", "alpha-1b")
+    model = dataclasses.replace(model, mlx=MlxSpec("mlx-community/Alpha-4bit"))
+    assert run._skip_reason(MlxRuntime(), model) == (
+        "prompt-cache test: no known prompt-cache switch"
+    )
+    assert run._skip_reason(OllamaRuntime(), model) is None
+    assert run._skip_reason(LlamaCppRuntime(), model) is None
+    normal = dataclasses.replace(run, settings=BenchSettings(threads=1))
+    assert normal._skip_reason(MlxRuntime(), model) is None
+
+
+def test_request_row_records_the_prompt_cache_mode(tmp_path):
+    """One request through the real runner code, with the HTTP side of llama-server mocked."""
+    stream = (Path(__file__).parent / "fixtures" / "llamacpp_completion_stream.sse").read_text()
+    bodies: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, text=stream, headers={"content-type": "text/event-stream"})
+
+    model = fake_model(tmp_path / "gguf", "alpha-1b")
+    run = BenchRun(
+        out_dir=tmp_path,
+        label="t",
+        settings=BenchSettings(threads=1, n_predict=8, prompt_cache_test=True),
+        prompts=load_prompts(),
+        models=[model],
+        runtimes=[],
+    )
+    server = SimpleNamespace(base_url="http://llama.test")
+    progress = Progress(total=3, log=lambda _msg: None)
+    with (
+        httpx.Client(transport=httpx.MockTransport(handler)) as client,
+        RssSampler(psutil.Process(), interval=0.01) as sampler,
+        (tmp_path / "raw.jsonl").open("w") as raw,
+    ):
+        for mode in ("default", "off", "on"):
+            rec = run._request(
+                LlamaCppRuntime(), model, server, client, sampler, raw, progress,
+                "prefix-repeat", "Amber copy.", "Amber", rep=0, warmup=False, seq=1,
+                prompt_cache=mode,
+            )  # fmt: skip
+            assert rec["prompt_cache"] == mode
+            assert rec["error"] is None and rec["prompt_tokens_cached"] == 1
+    assert "cache_prompt" not in bodies[0]
+    assert [b.get("cache_prompt") for b in bodies[1:]] == [False, True]
+    rows = [json.loads(line) for line in (tmp_path / "raw.jsonl").read_text().splitlines()]
+    assert [r["prompt_cache"] for r in rows] == ["default", "off", "on"]
+    assert all(
+        list(r)[:5] == ["schema", "runtime", "model", "prompt", "prompt_cache"] for r in rows
+    )
+
+
 def test_missing_model_fails_the_pair_but_not_the_run(setup):
     tmp_path, runtimes, models, settings = setup
     ghost = fake_model(tmp_path / "gguf", "ghost-1b", tag="ghost:q4")
@@ -208,3 +352,17 @@ def test_cli_models_command(capsys, monkeypatch):
     ids = capsys.readouterr().out.strip().split(",")
     assert len(ids) >= 6
     assert main(["models", "--select", "nope"]) == 2
+
+
+def test_prompt_cache_test_needs_both_prompts(tmp_path):
+    run = BenchRun(
+        out_dir=tmp_path / "out",
+        label="t",
+        settings=BenchSettings(threads=1, prompt_cache_test=True),
+        prompts=load_prompts(("short",)),
+        models=[],
+        runtimes=[],
+    )
+    with pytest.raises(ValueError, match="'long' is not loaded"):
+        run.execute()
+    assert not (tmp_path / "out").exists()  # nothing started, nothing written

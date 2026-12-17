@@ -41,6 +41,9 @@ class BenchSettings:
     ready_timeout_s: float = 600.0
     llamacpp_extra: tuple[str, ...] = ()
     """Extra ``llama-server`` arguments, for one-off experiments (e.g. ``--load-mode none``)."""
+    prompt_cache_test: bool = False
+    """Experiment: replace the short/long prompts with a shared prefix sent twice per group,
+    llama-server's per-request ``cache_prompt`` off and on (see ``runner.py``)."""
 
     def validate(self) -> BenchSettings:
         problems = []

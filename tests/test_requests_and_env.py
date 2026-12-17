@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 
 from llmbench.config import GgufSpec, MlxSpec, ModelSpec, OllamaSpec
-from llmbench.prompts import NONCE_WORDS, load_prompts, nonce_for, with_nonce
+from llmbench.prompts import NONCE_WORDS, load_prompts, nonce_for, with_nonce, with_shared_prefix
+from llmbench.runner import measured_plan
 from llmbench.runtimes import parse_runtime_list
 from llmbench.runtimes.base import redact_home
 from llmbench.runtimes.llamacpp import LlamaCppRuntime
@@ -191,6 +192,96 @@ def test_system_info_has_no_identifying_fields():
     flat = repr(info).lower()
     assert "hostname" not in flat and "node" not in info
     assert default_label({"os": "Linux", "machine": "x86_64"}) == "linux-x86_64"
+
+
+def test_llamacpp_request_sets_cache_prompt_only_when_asked():
+    rt = LlamaCppRuntime()
+    _path, default = rt.request(MODEL, "x", SETTINGS)
+    assert "cache_prompt" not in default
+    assert rt.request(MODEL, "x", SETTINGS, "default")[1] == default
+    assert rt.request(MODEL, "x", SETTINGS, "off")[1] == {**default, "cache_prompt": False}
+    assert rt.request(MODEL, "x", SETTINGS, "on")[1] == {**default, "cache_prompt": True}
+    with pytest.raises(ValueError, match="prompt_cache"):
+        rt.request(MODEL, "x", SETTINGS, "sometimes")
+
+
+def test_prompt_cache_modes_per_runtime():
+    assert LlamaCppRuntime.prompt_cache_modes == ("off", "on")
+    assert OllamaRuntime.prompt_cache_modes == ("on",)  # no switch: always on
+    assert MlxRuntime.prompt_cache_modes == ()  # nothing verified: the test skips it
+    # Runtimes without a switch send the same body whatever the mode.
+    for rt in (OllamaRuntime(), MlxRuntime()):
+        assert rt.request(MODEL, "x", SETTINGS, "on") == rt.request(MODEL, "x", SETTINGS)
+
+
+def test_shared_prefix_requests_share_everything_but_the_ending():
+    _short, long = load_prompts()
+    first, w1 = with_shared_prefix(long.text, "ending", group=0, first_counter=1, counter=1)
+    repeat, w2 = with_shared_prefix(long.text, "ending", group=0, first_counter=1, counter=2)
+    assert (w1, w2) == (NONCE_WORDS[1], NONCE_WORDS[2])
+    assert first.startswith(f"{w1} copy 1.\n\n{long.text}\n\n{w1} copy.\n\nending")
+    assert repeat.startswith(f"{w1} copy 1.\n\n{long.text}\n\n{w2} copy.")
+    shared = len(f"{w1} copy 1.\n\n{long.text}\n\n")
+    assert first[:shared] == repeat[:shared] and first[shared] != repeat[shared]
+    # The next group (two requests later) opens with a different first letter and number, and
+    # no two groups share an opening line even after the 26 nonce words wrap around.
+    nxt, _ = with_shared_prefix(long.text, "ending", group=1, first_counter=3, counter=3)
+    assert nxt[0] != first[0]
+    heads = {
+        with_shared_prefix("p", "e", g, 1 + 2 * g, 1 + 2 * g)[0].split("\n")[0] for g in range(60)
+    }
+    assert len(heads) == 60
+
+
+def test_measured_plan_normal_and_prompt_cache_test():
+    normal = measured_plan(BenchSettings(reps=2), ["short", "long"], ("off", "on"))
+    assert [(p.rep, p.prompt, p.prompt_cache) for p in normal] == [
+        (0, "short", "default"),
+        (0, "long", "default"),
+        (1, "short", "default"),
+        (1, "long", "default"),
+    ]
+    test = BenchSettings(reps=2, prompt_cache_test=True)
+    plan = measured_plan(test, ["short", "long"], ("off", "on"))
+    assert [(p.rep, p.prompt, p.prompt_cache) for p in plan] == [
+        (0, "prefix-first", "off"),
+        (0, "prefix-repeat", "off"),
+        (0, "prefix-first", "on"),
+        (0, "prefix-repeat", "on"),
+        (1, "prefix-first", "on"),  # the mode that goes first alternates
+        (1, "prefix-repeat", "on"),
+        (1, "prefix-first", "off"),
+        (1, "prefix-repeat", "off"),
+    ]
+    assert len(measured_plan(test, ["short", "long"], ("on",))) == 4
+    assert measured_plan(test, ["short", "long"], ()) == []
+
+
+def test_prompt_cache_test_setting_and_cli_option(monkeypatch):
+    from llmbench import cli, runner
+
+    assert BenchSettings().prompt_cache_test is False
+    assert BenchSettings(prompt_cache_test=True).to_dict()["prompt_cache_test"] is True
+    parser = cli.build_parser()
+    assert parser.parse_args(["run"]).prompt_cache_test is False
+    assert parser.parse_args(["run", "--prompt-cache-test"]).prompt_cache_test is True
+
+    seen = {}
+
+    class FakeRun:
+        def __init__(self, **kwargs):
+            seen.update(kwargs)
+
+        def execute(self):
+            return 0
+
+    monkeypatch.setattr(runner, "BenchRun", FakeRun)
+    monkeypatch.chdir(Path(__file__).resolve().parent.parent)
+    argv = ["run", "--select", "qwen2.5-0.5b", "--runtime", "llamacpp", "--out", "unused"]
+    assert cli.main([*argv, "--no-report", "--prompt-cache-test"]) == 0
+    assert seen["settings"].prompt_cache_test is True
+    assert cli.main([*argv, "--no-report"]) == 0
+    assert seen["settings"].prompt_cache_test is False
 
 
 def test_llamacpp_extra_args_are_appended_and_validated(tmp_path):

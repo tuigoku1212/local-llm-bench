@@ -16,6 +16,10 @@ Field names verified against ollama/ollama at tag v0.40.19 (commit 8ae8acb):
   when the cap was reached, ``stop`` on EOS).
 * Same file: ``num_thread`` -> ``-t``, ``num_batch`` -> ``-b``/``-ub``, ``num_ctx`` x
   ``OLLAMA_NUM_PARALLEL`` -> ``-c``, ``OLLAMA_FLASH_ATTENTION`` -> ``--flash-attn on|off``.
+
+Ollama has no prompt-cache switch: it sends ``cache_prompt: true`` unconditionally (above), and
+``/api/generate`` has no option that reaches it. The prompt-cache test therefore measures Ollama
+"on" only and records its rows as ``prompt_cache: "on"``; there is no "off" to compare with.
 """
 
 from __future__ import annotations
@@ -134,6 +138,7 @@ def blob_digest_from_modelfile(modelfile: str) -> str | None:
 class OllamaRuntime(Runtime):
     name = "ollama"
     display = "Ollama"
+    prompt_cache_modes = ("on",)  # always on, no switch (module docstring)
 
     def __init__(self, binary: str = "ollama") -> None:
         self.binary = binary
@@ -185,8 +190,13 @@ class OllamaRuntime(Runtime):
             raise ModelMissing(f"{tag} is not pulled; run `llmbench fetch --runtime ollama`")
 
     def request(
-        self, model: ModelSpec, prompt_text: str, settings: BenchSettings
+        self,
+        model: ModelSpec,
+        prompt_text: str,
+        settings: BenchSettings,
+        prompt_cache: str = "default",
     ) -> tuple[str, dict[str, Any]]:
+        # `prompt_cache` is ignored: Ollama always caches (module docstring).
         return "/api/generate", {
             "model": self._tag(model),
             "prompt": prompt_text,

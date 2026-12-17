@@ -161,6 +161,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="extra llama-server arguments for an experiment, as one string; "
         'write it with "=", e.g. --llamacpp-args="--load-mode none"',
     )
+    p.add_argument(
+        "--prompt-cache-test",
+        action="store_true",
+        help="experiment: instead of the short and long prompts, send a ~1,500-token prefix "
+        "twice per group (first, then repeat with a new ending), llama-server with cache_prompt "
+        "off and on; Ollama has no switch and is measured 'on' only, MLX-LM is skipped",
+    )
     p.add_argument("--no-report", action="store_true", help="skip report.md / chart")
 
     p = sub.add_parser("report", help="(re)build summary.csv, report.md and chart.png")
@@ -235,6 +242,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         flash_attn=args.flash_attn,
         order=args.order,
         llamacpp_extra=tuple(shlex.split(args.llamacpp_args)),
+        prompt_cache_test=args.prompt_cache_test,
     ).validate()
     label = args.label or default_label()
     out_dir = args.out or make_run_dir(args.out_root, label)

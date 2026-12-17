@@ -3,7 +3,9 @@
 It speaks just enough of each API (same field names as the real servers, see the runtime
 modules) to drive the real runner: health checks, streaming generation with server timings,
 and the metadata endpoints read by ``describe``. Generation is deterministic in the prompt, so
-both "runtimes" produce the same text for the same input.
+both "runtimes" produce the same text for the same input. Each server keeps one slot's previous
+prompt and reports the reused prefix as cached tokens: llama-server mode honours
+``cache_prompt``, Ollama mode always caches.
 
     fake_server.py --version                       -> llama-server style version text
     fake_server.py --model F --port P [...]        -> llama-server mode
@@ -18,6 +20,7 @@ import subprocess
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import ClassVar
 
 FAKE_DIGEST = "ab" * 32
 TOKEN_DELAY_S = 0.002
@@ -32,9 +35,27 @@ def arg_value(argv: list[str], flag: str, default: str | None = None) -> str | N
     return argv[argv.index(flag) + 1] if flag in argv else default
 
 
+def cached_tokens(previous: list[str], words: list[str], cache_prompt: bool) -> int:
+    """Prompt tokens reused from the previous request, the way llama-server's slot counts them.
+
+    A "token" is BOS plus one per word. With ``cache_prompt`` the common prefix is reused, minus
+    one on a full match (logits need one evaluated token); without it nothing is reused.
+    """
+    if not cache_prompt or not previous:
+        return 0
+    common = 0
+    for a, b in zip(previous, words, strict=False):
+        if a != b:
+            break
+        common += 1
+    reused = 1 + common  # BOS
+    return reused - 1 if common == len(words) else reused
+
+
 class Handler(BaseHTTPRequestHandler):
     mode = "llamacpp"
     model_path = ""
+    last_words: ClassVar[list[str]] = []  # the one slot's previous prompt
 
     def log_message(self, *args: object) -> None:  # keep test output quiet
         pass
@@ -105,9 +126,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._generate(req)
         return self._json({"error": "not found"}, 404)
 
+    def _reuse(self, prompt: str, cache_prompt: bool) -> tuple[int, int]:
+        """``(prompt tokens, cached tokens)``; the slot then holds this prompt."""
+        words = prompt.split()
+        cache_n = cached_tokens(Handler.last_words, words, cache_prompt)
+        Handler.last_words = words
+        return len(words) + 1, cache_n
+
     def _completion(self, req: dict) -> None:
         prompt, n = req["prompt"], int(req["n_predict"])
-        n_prompt = len(prompt.split()) + 1
+        n_prompt, cache_n = self._reuse(prompt, req.get("cache_prompt", True))
         self._stream_start("text/event-stream")
         self._send(":\n\n")
         for i, tok in enumerate(tokens_for(prompt, n)):
@@ -125,15 +153,15 @@ class Handler(BaseHTTPRequestHandler):
         final = {
             "index": 0, "content": "", "tokens": [], "id_slot": 0, "stop": True,
             "tokens_predicted": n, "tokens_evaluated": n_prompt, "stop_type": "limit",
-            "timings": {"cache_n": 1, "prompt_n": n_prompt - 1, "prompt_ms": 0.5 * n_prompt,
-                        "predicted_n": n, "predicted_ms": 1.0 * n},
+            "timings": {"cache_n": cache_n, "prompt_n": n_prompt - cache_n,
+                        "prompt_ms": 0.5 * n_prompt, "predicted_n": n, "predicted_ms": 1.0 * n},
         }  # fmt: skip
         self._send(f"data: {json.dumps(final)}\n\n")
 
     def _generate(self, req: dict) -> None:
         prompt = req["prompt"]
         n = int(req.get("options", {}).get("num_predict", 8))
-        n_prompt = len(prompt.split()) + 1
+        n_prompt, cache_n = self._reuse(prompt, True)  # Ollama always caches
         self._stream_start("application/x-ndjson")
         for tok in tokens_for(prompt, n):
             time.sleep(TOKEN_DELAY_S)
@@ -141,7 +169,7 @@ class Handler(BaseHTTPRequestHandler):
         final = {
             "model": "fake:q4", "response": "", "done": True, "done_reason": "length",
             "total_duration": 9_000_000, "load_duration": 1_000_000,
-            "prompt_eval_count": n_prompt, "prompt_eval_cached_count": 1,
+            "prompt_eval_count": n_prompt, "prompt_eval_cached_count": cache_n,
             "prompt_eval_duration": int(0.5e6 * n_prompt),
             "eval_count": n, "eval_duration": int(1e6 * n),
         }  # fmt: skip

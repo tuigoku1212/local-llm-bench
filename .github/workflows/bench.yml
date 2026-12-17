@@ -33,6 +33,10 @@ on:
         description: "Experiment only: extra llama-server arguments, e.g. --load-mode none (Ollama keeps its defaults)"
         type: string
         default: ""
+      prompt_cache_test:
+        description: "Experiment only: send a ~1,500-token prefix twice instead of the short/long prompts; llama-server cache_prompt off vs on (Ollama: on only)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -50,6 +54,7 @@ env:
   REPS: ${{ inputs.reps }}
   RUNTIMES: ${{ inputs.runtimes }}
   LLAMACPP_ARGS: ${{ inputs.llamacpp_args }}
+  PROMPT_CACHE_TEST: ${{ inputs.prompt_cache_test }}
 
 jobs:
   bench:
@@ -86,6 +91,7 @@ jobs:
           fi
           [[ "$RUNTIMES" =~ ^[a-z,]+$ ]] || { echo "::error::runtimes: unexpected characters"; exit 1; }
           [[ "$LLAMACPP_ARGS" =~ ^[a-z0-9\ =._-]*$ ]] || { echo "::error::llamacpp_args: unexpected characters"; exit 1; }
+          [[ "$PROMPT_CACHE_TEST" =~ ^(true|false)$ ]] || { echo "::error::prompt_cache_test must be true or false"; exit 1; }
           echo "OUT_DIR=results/$LABEL/$(date -u +%Y%m%dT%H%M%SZ)" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@v7
@@ -204,9 +210,12 @@ jobs:
         if: ${{ !cancelled() && steps.sel.outcome == 'success' }}
         timeout-minutes: 90
         run: |
+          experiment=()
+          if [ "$PROMPT_CACHE_TEST" = "true" ]; then experiment+=(--prompt-cache-test); fi
           uv run --no-sync llmbench run \
             --select "$MODELS" --runtime "$RUNTIMES" --reps "$REPS" \
-            --label "$LABEL" --out "$OUT_DIR" --llamacpp-args="$LLAMACPP_ARGS"
+            --label "$LABEL" --out "$OUT_DIR" --llamacpp-args="$LLAMACPP_ARGS" \
+            "${experiment[@]}"
 
       - name: Report (also after a failed or timed-out run)
         if: always() && hashFiles(format('{0}/run.json', env.OUT_DIR)) != ''
